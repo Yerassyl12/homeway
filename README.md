@@ -10,3 +10,21 @@
 - [Карта модулей](docs/CAPABILITY-MAP.md) — из чего состоит система и порядок сборки
 - [Спецификации модулей](docs/specs/)
 - [Текущий план](tasks/plan.md) и [задачи](tasks/todo.md)
+
+## Запуск для разработки
+
+Нужно: Docker, [uv](https://docs.astral.sh/uv/), Node.js.
+
+```bash
+cp .env.example .env                                   # один раз
+docker compose -f infra/docker-compose.yml --env-file .env up -d db
+
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --port 8000       # http://localhost:8000/api/v1/health
+uv run pytest --cov=app                                # тесты (нужна запущенная db)
+uv run ruff check . && uv run mypy                     # линтер и типы
+```
+
+База HomeWay слушает порт **5433** (5432 часто занят другими проектами).

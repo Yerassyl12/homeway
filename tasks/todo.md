@@ -8,7 +8,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-identity.md](../docs/specs/SPEC-identity
 
 ## Phase 1: Фундамент backend
 
-### - [ ] Task 1: Каркас монорепо, Docker с PostGIS, backend с `/health`
+### - [x] Task 1: Каркас монорепо, Docker с PostGIS, backend с `/health`
 
 **Description:** Структура папок из спецификации, `.gitignore`, `.env.example`, `infra/docker-compose.yml`
 с PostgreSQL 16 + PostGIS, backend-проект на uv (FastAPI, SQLAlchemy async, Alembic, pytest, ruff,

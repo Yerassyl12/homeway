@@ -1,0 +1,25 @@
+name: homeway
+
+services:
+  db:
+    # Мультиархитектурная сборка PostGIS (amd64 + arm64) от мейнтейнера docker-postgis.
+    # Официальный postgis/postgis собирается только под amd64.
+    image: imresamu/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-homeway}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-homeway_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-homeway}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db-data:

@@ -150,7 +150,7 @@ refresh_tokens
 
 | Часть | Технологии |
 |---|---|
-| backend | Python 3.12, FastAPI, SQLAlchemy 2 (async) + asyncpg, Alembic, Pydantic v2, argon2-cffi, PyJWT, менеджер пакетов **uv** |
+| backend | Python 3.14 (самая новая версия, которую поддерживает OR-Tools; 3.15 — пока нет), FastAPI, SQLAlchemy 2 (async) + asyncpg, Alembic, Pydantic v2, argon2-cffi, PyJWT, менеджер пакетов **uv** |
 | БД | PostgreSQL 16 + PostGIS 3 (PostGIS сразу, понадобится в `directory`) |
 | mobile | React Native + Expo (последний стабильный SDK), TypeScript, Expo Router, TanStack Query, expo-secure-store |
 | web | React + Vite + TypeScript, React Router, TanStack Query |
