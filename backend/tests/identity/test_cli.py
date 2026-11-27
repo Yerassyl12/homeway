@@ -24,6 +24,14 @@ async def test_create_admin_creates_company_admin_and_shows_password_once(
     assert verify_password(match.group(1), user.password_hash)
     assert output.count(match.group(1)) == 1
 
+    from app.audit.models import AuditEvent
+
+    event = (
+        await db.execute(select(AuditEvent).where(AuditEvent.entity_id == str(user.id)))
+    ).scalar_one()
+    assert event.action == "user.created"
+    assert event.payload["via"] == "cli"
+
 
 async def test_create_admin_with_taken_phone_fails(db: AsyncSession) -> None:
     await create_admin(db, phone="+77010000002", name="Первый")

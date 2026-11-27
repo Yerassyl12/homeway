@@ -9,6 +9,7 @@ dependencies = [
     "asyncpg>=0.32.0",
     "fastapi>=0.165.0",
     "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
     "sqlalchemy[asyncio]>=2.1.9",
     "uvicorn[standard]>=0.54.0",
 ]
@@ -35,7 +36,7 @@ select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003"]  # кириллица в строках и комментариях — норма
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]  # assert в тестах
+"tests/**" = ["S101", "S105", "S106"]  # assert и тестовые пароли в тестах
 "alembic/versions/*" = ["W291"]  # шаблон Alembic оставляет пробел после "Revises:"
 
 [tool.mypy]

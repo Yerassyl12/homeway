@@ -5,8 +5,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit.router import router as audit_router
 from app.core.db import get_db
 from app.core.errors import register_error_handlers
+from app.identity.router import router as auth_router
+from app.identity.users_router import router as users_router
 
 API_PREFIX = "/api/v1"
 
@@ -30,6 +33,9 @@ def create_app() -> FastAPI:
     app = FastAPI(title="HomeWay API", version="0.1.0")
     register_error_handlers(app)
     app.include_router(health_router, prefix=API_PREFIX)
+    app.include_router(auth_router, prefix=API_PREFIX)
+    app.include_router(users_router, prefix=API_PREFIX)
+    app.include_router(audit_router, prefix=API_PREFIX)
     return app
 
 

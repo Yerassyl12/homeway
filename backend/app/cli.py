@@ -9,6 +9,7 @@ import sys
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit.service import record_event
 from app.core.db import SessionLocal, engine
 from app.core.errors import DomainError
 from app.identity.models import Role
@@ -19,6 +20,14 @@ async def create_admin(db: AsyncSession, *, phone: str, name: str) -> str:
     """Создаёт админа компании и возвращает текст для вывода в консоль."""
     user, temp_password = await create_user(
         db, phone=phone, full_name=name, role=Role.COMPANY_ADMIN
+    )
+    await record_event(
+        db,
+        actor=None,
+        action="user.created",
+        entity_type="user",
+        entity_id=str(user.id),
+        payload={"phone": user.phone, "full_name": user.full_name, "role": user.role, "via": "cli"},
     )
     await db.commit()
     return (

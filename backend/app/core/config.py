@@ -18,6 +18,13 @@ class Settings(BaseSettings):
     database_url: str
     test_database_url: str | None = None
     jwt_secret: str = Field(min_length=16)
+    access_token_ttl_minutes: int = 15
+    refresh_token_ttl_days: int = 30
+
+    @property
+    def cookies_secure(self) -> bool:
+        # В разработке веб-панель открывается по http://localhost.
+        return self.environment == "production"
 
 
 @lru_cache

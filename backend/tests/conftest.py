@@ -1,21 +1,30 @@
 """Общие фикстуры: тестовая PostgreSQL, транзакция с откатом на каждый тест, HTTP-клиент."""
 
 import asyncio
+import itertools
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic.config import Config
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, create_async_engine
 
 from alembic import command
+from app.core import clock as clock_module
 from app.core.config import get_settings
 from app.core.db import get_db
+from app.core.security import hash_password
+from app.identity.models import Role, User
 from app.main import create_app
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_PASSWORD = "Test-password-1"
+_DEFAULT_HASH = hash_password(DEFAULT_PASSWORD)
 
 
 def _test_database_url() -> str:
@@ -66,12 +75,101 @@ async def db(connection: AsyncConnection) -> AsyncIterator[AsyncSession]:
 
 
 @pytest.fixture
-async def client(db: AsyncSession) -> AsyncIterator[AsyncClient]:
-    app = create_app()
+def app(db: AsyncSession) -> FastAPI:
+    application = create_app()
 
     async def _get_test_db() -> AsyncIterator[AsyncSession]:
         yield db
 
-    app.dependency_overrides[get_db] = _get_test_db
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    application.dependency_overrides[get_db] = _get_test_db
+    return application
+
+
+def make_client(app: FastAPI, ip: str = "127.0.0.1") -> AsyncClient:
+    return AsyncClient(transport=ASGITransport(app=app, client=(ip, 50000)), base_url="http://test")
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    async with make_client(app) as c:
         yield c
+
+
+class FakeClock:
+    """Управляемые часы: clock.advance(days=31) «перематывает» время для кода приложения."""
+
+    def __init__(self) -> None:
+        self.now = datetime.now(UTC)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **delta: float) -> None:
+        self.now += timedelta(**delta)
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
+    fake = FakeClock()
+    monkeypatch.setattr(clock_module, "utcnow", fake)
+    return fake
+
+
+UserFactory = Callable[..., Awaitable[User]]
+_phone_counter = itertools.count(1)
+
+
+@pytest.fixture
+def user_factory(db: AsyncSession) -> UserFactory:
+    async def make(
+        role: Role = Role.DRIVER,
+        *,
+        must_change_password: bool = False,
+        is_active: bool = True,
+        full_name: str | None = None,
+        phone: str | None = None,
+    ) -> User:
+        n = next(_phone_counter)
+        user = User(
+            phone=phone or f"+7705{n:07d}",
+            full_name=full_name or f"Тест {role.value} {n}",
+            role=role,
+            password_hash=_DEFAULT_HASH,
+            must_change_password=must_change_password,
+            is_active=is_active,
+        )
+        db.add(user)
+        await db.flush()
+        await db.refresh(user)
+        return user
+
+    return make
+
+
+async def login(
+    client: AsyncClient, phone: str, password: str = DEFAULT_PASSWORD, **extra: Any
+) -> dict[str, Any]:
+    response = await client.post(
+        "/api/v1/auth/login", json={"phone": phone, "password": password, **extra}
+    )
+    assert response.status_code == 200, response.text
+    data: dict[str, Any] = response.json()
+    return data
+
+
+def bearer(tokens: dict[str, Any]) -> dict[str, str]:
+    return {"Authorization": f"Bearer {tokens['access_token']}"}
+
+
+LoginAs = Callable[..., Awaitable[tuple[User, dict[str, str]]]]
+
+
+@pytest.fixture
+def login_as(client: AsyncClient, user_factory: UserFactory) -> LoginAs:
+    """Создаёт пользователя роли и входит им. Возвращает (пользователь, заголовки)."""
+
+    async def do(role: Role = Role.COMPANY_ADMIN, **kwargs: Any) -> tuple[User, dict[str, str]]:
+        user = await user_factory(role, **kwargs)
+        return user, bearer(await login(client, user.phone))
+
+    return do
