@@ -28,4 +28,33 @@ uv run pytest --cov=app                                # тесты (нужна 
 uv run ruff check . && uv run mypy                     # линтер и типы
 ```
 
+### Веб-панель (админ компании)
+
+```bash
+cd web
+npm install
+npm run dev            # http://localhost:5173 (запросы /api проксируются на backend :8000)
+npm test               # тесты
+npm run typecheck && npm run lint && npm run build
+```
+
+### Мобильное приложение (водитель и админ заведения)
+
+Телефон должен достучаться до backend на компьютере:
+
+1. Запустите backend так, чтобы он слушал сеть, а не только localhost:
+   `uv run uvicorn app.main:app --host 0.0.0.0 --port 8000`
+2. Узнайте IP компьютера в Wi-Fi: `ipconfig getifaddr en0` (например `192.168.1.5`).
+3. Создайте `mobile/.env` (не коммитится):
+   `EXPO_PUBLIC_API_URL=http://192.168.1.5:8000`
+4. Телефон и компьютер — в одной Wi-Fi сети. Установите на телефон **Expo Go**.
+
+```bash
+cd mobile
+npm install
+npx expo start         # отсканируйте QR-код камерой (iPhone) или в Expo Go (Android)
+npm test               # тесты
+npx tsc --noEmit && npx expo lint
+```
+
 База HomeWay слушает порт **5433** (5432 часто занят другими проектами).
