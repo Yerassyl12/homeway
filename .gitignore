@@ -1,0 +1,30 @@
+# секреты
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# node / expo
+node_modules/
+dist/
+.expo/
+web-build/
+*.tsbuildinfo
+
+# ОС и редакторы
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code локальные настройки
+.claude/settings.local.json
