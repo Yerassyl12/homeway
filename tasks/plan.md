@@ -32,7 +32,7 @@ Source spec: [docs/specs/SPEC-identity.md](../docs/specs/SPEC-identity.md)
 
 ### Phase 1: Фундамент backend
 - [x] Task 1: Каркас монорепо, Docker с PostGIS, backend с `/health`
-- [ ] Task 2: Таблица пользователей, телефон, пароли, команда `create-admin`
+- [x] Task 2: Таблица пользователей, телефон, пароли, команда `create-admin`
 - [ ] Task 3: Журнал событий: таблица, `record_event()`, просмотр журнала
 
 ### Phase 2: Вход
