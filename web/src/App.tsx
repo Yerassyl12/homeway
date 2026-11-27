@@ -1,0 +1,65 @@
+import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { prettyPhone } from './lib/phone'
+import { t } from './strings'
+import { AuditPage } from './features/audit/AuditPage'
+import { useAuth } from './features/auth/useAuth'
+import { ChangePasswordPage } from './features/auth/ChangePasswordPage'
+import { LoginPage } from './features/auth/LoginPage'
+import { UsersPage } from './features/users/UsersPage'
+
+function WrongPlatform() {
+  const { logout } = useAuth()
+  return (
+    <div className="auth-screen">
+      <div className="card auth-card">
+        <h1>{t.wrongPlatform.title}</h1>
+        <p className="hint">{t.wrongPlatform.text}</p>
+        <button type="button" className="btn" onClick={() => void logout()}>
+          {t.nav.logout}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Layout() {
+  const { user, logout } = useAuth()
+  return (
+    <div className="layout">
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="brand-name">{t.appName}</span>
+          <span className="brand-sub">{t.appSubtitle}</span>
+        </div>
+        <nav>
+          <NavLink to="/users">{t.nav.users}</NavLink>
+          <NavLink to="/audit">{t.nav.audit}</NavLink>
+        </nav>
+        <div className="sidebar-user">
+          <div>{user?.full_name}</div>
+          <div className="muted small">{user && prettyPhone(user.phone)}</div>
+          <button type="button" className="btn btn-small" onClick={() => void logout()}>
+            {t.nav.logout}
+          </button>
+        </div>
+      </aside>
+      <main className="content">
+        <Routes>
+          <Route path="/users" element={<UsersPage />} />
+          <Route path="/audit" element={<AuditPage />} />
+          <Route path="*" element={<Navigate to="/users" replace />} />
+        </Routes>
+      </main>
+    </div>
+  )
+}
+
+export function App() {
+  const { status, user } = useAuth()
+
+  if (status === 'loading') return <div className="auth-screen muted">{t.common.loading}</div>
+  if (status === 'anonymous' || !user) return <LoginPage />
+  if (user.role !== 'company_admin') return <WrongPlatform />
+  if (user.must_change_password) return <ChangePasswordPage />
+  return <Layout />
+}
