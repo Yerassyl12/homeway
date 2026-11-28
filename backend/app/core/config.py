@@ -21,6 +21,15 @@ class Settings(BaseSettings):
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
 
+    # Зона обслуживания: Алматы с пригородами. Точки вне неё отклоняются.
+    service_area_min_lat: float = 43.05
+    service_area_max_lat: float = 43.55
+    service_area_min_lon: float = 76.55
+    service_area_max_lon: float = 77.35
+
+    # Хранилище загруженных файлов (фото машин и т.п.).
+    uploads_dir: str = "var/uploads"
+
     @property
     def cookies_secure(self) -> bool:
         # В разработке веб-панель открывается по http://localhost.

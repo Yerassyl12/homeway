@@ -1,17 +1,20 @@
 """Серверные команды.
 
 uv run python -m app.cli create-admin --phone "+7 701 000 00 00" --name "Админ HomeWay"
+uv run python -m app.cli parse-location "https://go.2gis.com/6Vpix"
 """
 
 import argparse
 import asyncio
 import sys
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.service import record_event
 from app.core.db import SessionLocal, engine
 from app.core.errors import DomainError
+from app.geo.service import HTTP_TIMEOUT_S, parse_location
 from app.identity.models import Role
 from app.identity.service import create_user
 
@@ -49,6 +52,20 @@ async def _run_create_admin(phone: str, name: str) -> int:
     return 0
 
 
+async def _run_parse_location(text: str) -> int:
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT_S) as http:
+        try:
+            loc = await parse_location(text, http)
+        except DomainError as exc:
+            print(f"Ошибка: {exc.message}", file=sys.stderr)
+            return 1
+    note = " (примерно: в ссылке только центр карты)" if loc.approximate else ""
+    print(f"{loc.lat:.6f}, {loc.lon:.6f}  источник: {loc.source}{note}")
+    if loc.link:
+        print(f"ссылка: {loc.link}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Команды HomeWay")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -57,9 +74,14 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("--phone", required=True, help="номер телефона, например +77010000000")
     create.add_argument("--name", required=True, help="имя и фамилия")
 
+    parse = commands.add_parser("parse-location", help="разобрать ссылку 2GIS или координаты")
+    parse.add_argument("text", help="ссылка «Поделиться» из 2GIS или «43.26, 76.92»")
+
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         return asyncio.run(_run_create_admin(args.phone, args.name))
+    if args.command == "parse-location":
+        return asyncio.run(_run_parse_location(args.text))
     return 2  # pragma: no cover - argparse не пропустит неизвестную команду
 
 
