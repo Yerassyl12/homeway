@@ -1,349 +1,353 @@
-# TODO: identity
+# TODO: directory
 
-Plan: [plan.md](plan.md) · Spec: [SPEC-identity.md](../docs/specs/SPEC-identity.md)
+Plan: [plan.md](plan.md) · Spec: [SPEC-directory.md](../docs/specs/SPEC-directory.md)
 
-Общая проверка для любой задачи backend: `cd backend && uv run pytest && uv run ruff check . && uv run mypy app`
+Общая проверка backend: `cd backend && uv run pytest && uv run ruff check . && uv run mypy app`
+Общая проверка web: `cd web && npm test && npm run lint && npm run typecheck && npm run build`
+Общая проверка mobile: `cd mobile && npm test && npx expo lint && npx tsc --noEmit`
 
 ---
 
-## Phase 1: Фундамент backend
+## Phase 1: Backend
 
-### - [x] Task 1: Каркас монорепо, Docker с PostGIS, backend с `/health`
+### - [ ] Task 1: Модуль `geo`: точка, зона обслуживания, разбор ссылки 2GIS / координат
 
-**Description:** Структура папок из спецификации, `.gitignore`, `.env.example`, `infra/docker-compose.yml`
-с PostgreSQL 16 + PostGIS, backend-проект на uv (FastAPI, SQLAlchemy async, Alembic, pytest, ruff,
-mypy), настройки через переменные окружения, единый формат ошибок, эндпоинт `/api/v1/health`,
-который проверяет соединение с БД. Тестовая инфраструктура (`conftest.py`) с отдельной тестовой БД.
+**Description:** Схема `PointIn/PointOut {lat, lon}`, проверка зоны обслуживания (прямоугольник
+из `.env`). Функция `parse_location(text)` понимает:
+- координаты `43.23, 76.88`;
+- длинные ссылки 2GIS с `m=lon,lat` или `/geo/lon,lat`;
+- короткие `go.2gis.com/…`: один запрос через `httpx` без чтения страницы, только домены 2GIS, таймаут 3 с, раскрытие редиректа.
+
+Эндпоинт `POST /geo/parse` (company_admin, venue_admin), CLI `parse-location`. Перед написанием
+разбора — попросить у пользователя 3–5 настоящих ссылок «Поделиться».
 
 **Acceptance criteria:**
-- [ ] `docker compose up -d db` поднимает PostGIS; `SELECT postgis_version()` работает
-- [ ] `GET /api/v1/health` → `{"status":"ok","db":"ok"}`
-- [ ] `uv run pytest` запускает тест health на тестовой БД и проходит
+- [ ] Все собранные примеры ссылок и координат дают точку; перепутанные lat/lon и точки вне Алматы → `point_outside_service_area`
+- [ ] Ссылка без координат или мусор → `location_not_found` с текстом «поставьте точку вручную»
+- [ ] Редирект на чужой домен не выполняется; таймаут → понятная ошибка; тесты не ходят в интернет (`MockTransport`)
 
-**Verification:** pytest зелёный; ruff и mypy без ошибок; ручной `curl localhost:8000/api/v1/health`
+**Verification:** pytest `tests/geo`; ручной `uv run python -m app.cli parse-location "<ссылка>"` на настоящей ссылке
 
 **Dependencies:** нет
 
-**Files:** `infra/docker-compose.yml`, `.gitignore`, `.env.example`, `backend/pyproject.toml`,
-`backend/app/main.py`, `backend/app/core/{config,db,errors}.py`, `backend/alembic/*`, `backend/tests/conftest.py`
-
-**Scope:** L (каркас — исключение из правила 5 файлов: файлы конфигурации, логики почти нет)
-
----
-
-### - [x] Task 2: Таблица пользователей, телефон, пароли, команда `create-admin`
-
-**Description:** Модель `users` и миграция. Нормализация телефона в E.164 для форматов `8 701…`,
-`+7 (701)…`, `7701…`, `87011234567`. Хэширование argon2id, генератор временного пароля без
-похожих символов. CLI `python -m app.cli create-admin --phone --name`, который выводит временный
-пароль.
-
-**Acceptance criteria:**
-- [ ] Все форматы телефона из спецификации дают один и тот же E.164; мусор → понятная ошибка
-- [ ] Повторный телефон отклоняется (уникальность в БД)
-- [ ] `create-admin` создаёт `company_admin` с `must_change_password=true` и печатает пароль один раз
-
-**Verification:** unit-тесты нормализации и паролей; ручной запуск CLI
-
-**Dependencies:** Task 1
-
-**Files:** `backend/app/identity/models.py`, `backend/app/identity/phone.py`, `backend/app/core/security.py`,
-`backend/app/cli.py`, `backend/alembic/versions/0001_users.py`, `backend/tests/identity/test_phone_and_passwords.py`
+**Files:** `backend/app/geo/{__init__,schemas,service,router}.py`, `backend/app/core/config.py`, `backend/app/cli.py`, `backend/app/main.py`, `backend/tests/geo/test_parse.py`
 
 **Scope:** M
 
 ---
 
-### - [x] Task 3: Журнал событий: таблица, `record_event()`, просмотр журнала
+### - [ ] Task 2: Миграция и модели справочников, функция доступа
 
-**Description:** Таблица `audit_events` (append-only) с индексами. Функция `record_event()`, которая
-пишет в той же транзакции, что и вызывающий код, и вычищает из `payload` запрещённые ключи
-(`password`, `token`, `hash` …). Эндпоинт `GET /audit-events` с фильтрами и пагинацией (пока без
-проверки роли — роль добавится в Task 4, сразу после появления входа).
+**Description:** `geoalchemy2`; миграция `0003_directory`:
+- `venues`, `venue_admins`, `employees`, `driver_profiles`, `driver_preferred_venues`, `vehicles`;
+- ограничения из спецификации: kind, seats 4/6, UNIQUE plate, UNIQUE vehicle.driver_id;
+- индексы, включая GiST.
+
+Модели в `app/directory/models.py`. `access.py`: `visible_venue_ids(user)`, `get_venue_for`,
+`get_employee_for` (чужое → 404).
 
 **Acceptance criteria:**
-- [ ] Событие, записанное внутри откатившейся транзакции, не сохраняется
-- [ ] Ключи с паролями и токенами в `payload` не сохраняются (тест)
-- [ ] Фильтры `actor`, `action`, `entity_type`, `entity_id`, `from`, `to` работают; время отдаётся в UTC ISO 8601
+- [ ] `alembic upgrade head` / `downgrade -1` / `upgrade head` проходит на чистой БД
+- [ ] Нарушение ограничений (5 мест, повтор госномера, вторая машина у водителя) отклоняется базой
+- [ ] `visible_venue_ids`: company_admin → все, venue_admin → только связанные, остальные → пусто
 
-**Verification:** интеграционные тесты на тестовой БД
+**Verification:** pytest `tests/directory/test_models.py`, `test_access.py`; mypy
+
+**Dependencies:** Task 1 (схемы точек)
+
+**Files:** `backend/alembic/versions/0003_directory.py`, `backend/app/directory/{models,access}.py`, `backend/app/models.py`, `backend/tests/directory/{test_models,test_access}.py`, `backend/pyproject.toml`
+
+**Scope:** M
+
+---
+
+### - [ ] Task 3: API заведений и их админов
+
+**Description:** Эндпоинты:
+- `/venues`: список с поиском и пагинацией, создание, карточка, PATCH, deactivate/activate;
+- `PUT /venues/{id}/admins`: только пользователи с ролью `venue_admin`;
+- `/me/venues`.
+
+Журнал: `venue.*`, `venue.admins_changed`.
+
+**Acceptance criteria:**
+- [ ] Админ компании создаёт заведение с точкой забора и назначает двух админов; оба видят его в `/me/venues` и `/venues`
+- [ ] venue_admin не может создать или изменить заведение (`403`), чужое заведение → `404`; водитель → `403` везде
+- [ ] Назначить админом водителя → `422 not_a_venue_admin`; каждое изменение — событие в журнале
+
+**Verification:** pytest `tests/directory/test_venues.py` (матрица прав)
 
 **Dependencies:** Task 2
 
-**Files:** `backend/app/audit/{models,service,router}.py`, `backend/alembic/versions/0002_audit.py`, `backend/tests/audit/test_audit.py`
+**Files:** `backend/app/directory/{schemas,venues_service,router}.py`, `backend/app/main.py`, `backend/tests/directory/test_venues.py`
 
 **Scope:** M
 
 ---
 
-## Phase 2: Вход
+### - [ ] Task 4: API сотрудников с изоляцией по заведениям
 
-### - [x] Task 4: Вход и `/me`
+**Description:** Эндпоинты:
+- `GET/POST /venues/{id}/employees`;
+- `GET /employees` (только company_admin);
+- `GET/PATCH /employees/{id}`: заведение не меняется;
+- deactivate/activate.
 
-**Description:** `POST /auth/login` (телефон + пароль → access JWT 15 минут + refresh 30 дней, хэш
-refresh в таблице `refresh_tokens`), `GET /me`. Зависимости `current_user` (пользователь грузится
-из БД на каждом запросе и должен быть активным) и `require_role(...)`. `/audit-events` закрывается
-для всех, кроме `company_admin`. События `auth.login_succeeded` и `auth.login_failed`.
+Телефон обязателен, нормализуется `normalize_phone()`. Точка: `{lat, lon}` + `location_source` + `source_link`. В журнал координаты пишутся округлёнными до 3 знаков.
 
 **Acceptance criteria:**
-- [ ] Верные данные → токены и `must_change_password`; неверный телефон и неверный пароль → одинаковый ответ `invalid_credentials`
-- [ ] `/me` без токена → 401, с истёкшим → 401, у деактивированного → 401
-- [ ] Водитель и админ заведения на `/audit-events` получают 403
+- [ ] Админ заведения добавляет, меняет, деактивирует своих сотрудников; поиск по имени и телефону работает
+- [ ] **Админ А на любом эндпоинте с сотрудником или заведением Б → `404`** (отдельный параметризованный тест на каждый эндпоинт)
+- [ ] В `payload` журнала нет координат точнее 3 знаков; попытка сменить `venue_id` через PATCH игнорируется / отклоняется
 
-**Verification:** интеграционные тесты для каждой роли и для анонима
+**Verification:** pytest `tests/directory/test_employees.py`, `test_isolation.py`
 
 **Dependencies:** Task 3
 
-**Files:** `backend/app/identity/{router,service,deps,schemas}.py`, `backend/alembic/versions/0003_refresh_tokens.py`, `backend/tests/identity/test_login.py`
+**Files:** `backend/app/directory/{schemas,employees_service,router}.py`, `backend/tests/directory/{test_employees,test_isolation}.py`
 
 **Scope:** M
 
 ---
 
-### - [x] Task 5: Обновление токена с ротацией и выход
+### - [ ] Task 5: Хранилище файлов и обработка фото
 
-**Description:** `POST /auth/refresh`: старый refresh отзывается, выдаётся новая пара. Токен
-принимается из тела (мобильное приложение) или из httpOnly cookie (веб; при входе с веб-клиента
-cookie выставляется). Повторное использование уже отозванного refresh → отзыв **всех** токенов
-пользователя (защита от кражи). `POST /auth/logout`. Событие `auth.logout`.
+**Description:** `core/storage.py`:
+- интерфейс `Storage` (`save`, `open`, `delete`);
+- `LocalStorage` в `backend/var/uploads` (в `.gitignore`), ключи — случайные, без пользовательских имён.
+
+`directory/photos.py`:
+- проверка типа по содержимому (JPEG/PNG/WebP/HEIC) и размера ≤ 10 МБ;
+- уменьшение до 1280 px, сохранение в JPEG, удаление EXIF.
+
+Первым шагом проверить установку `pillow` и `pillow-heif` на Python 3.14.
 
 **Acceptance criteria:**
-- [ ] Refresh работает один раз; второй раз тем же токеном → 401 и все сессии пользователя отозваны
-- [ ] Refresh старше 30 дней → 401 (тест со сдвигом времени)
-- [ ] После logout этот refresh не работает, а другие устройства пользователя продолжают работать
+- [ ] Фото 4000×3000 с GPS в EXIF → JPEG ≤ 1280 px без EXIF (тест читает EXIF результата)
+- [ ] Текстовый файл с расширением `.jpg` и файл > 10 МБ → `422 invalid_photo`
+- [ ] Путь вида `../../etc` в ключе невозможен (ключи генерирует сервер; тест)
 
-**Verification:** интеграционные тесты
+**Verification:** pytest `tests/test_storage.py`, `tests/directory/test_photos.py`
 
-**Dependencies:** Task 4
+**Dependencies:** нет (можно параллельно с 3–4)
 
-**Files:** `backend/app/identity/{router,service,tokens}.py`, `backend/tests/identity/test_refresh_logout.py`
+**Files:** `backend/app/core/storage.py`, `backend/app/directory/photos.py`, `backend/tests/test_storage.py`, `backend/tests/directory/test_photos.py`, `.gitignore`
 
 **Scope:** S
 
 ---
 
-### - [x] Task 6: Лимит неудачных попыток входа
+### - [ ] Task 6: API водителей: профиль, закреплённые заведения, машина, фото
 
-**Description:** Таблица `login_attempts`; больше 5 неудачных попыток за 15 минут на пару
-телефон + IP → `429 too_many_attempts` с подсказкой, через сколько повторить. Успешный вход
-сбрасывает счётчик.
+**Description:** Эндпоинты:
+- `GET /drivers` с флагом полноты: есть дом и машина;
+- `GET/PUT /drivers/{id}/profile`: дом, заметка, закреплённые заведения;
+- `PUT /drivers/{id}/vehicle`: госномер нормализуется, места 4/6;
+- `PUT /drivers/{id}/vehicle/photo` (multipart);
+- `GET /vehicles/{id}/photo`: админ компании или сам водитель;
+- `GET /me/driver-profile`.
+
+Журнал: `driver_profile.updated`, `vehicle.updated`, `vehicle.photo_updated`.
 
 **Acceptance criteria:**
-- [ ] 6-я неудачная попытка за 15 минут → 429, даже с верным паролем
-- [ ] Через 15 минут (сдвиг времени в тесте) вход снова возможен
-- [ ] С другого IP тот же телефон не блокируется
+- [ ] Админ компании заполняет водителя целиком; `/drivers?complete=false` показывает тех, у кого нет дома или машины
+- [ ] `123 abc 02` и `123ABC02` — один госномер; повтор у другого водителя → `409 plate_taken`
+- [ ] Водитель видит своё фото и `/me/driver-profile`, чужое фото → `404`; профиль для пользователя не-водителя → `422`
 
-**Verification:** интеграционные тесты
+**Verification:** pytest `tests/directory/test_drivers.py`; затем полный прогон с покрытием
 
-**Dependencies:** Task 4
+**Dependencies:** Task 2, Task 5
 
-**Files:** `backend/app/identity/{rate_limit,service}.py`, `backend/alembic/versions/0004_login_attempts.py`, `backend/tests/identity/test_rate_limit.py`
+**Files:** `backend/app/directory/{schemas,drivers_service,router}.py`, `backend/tests/directory/test_drivers.py`
 
-**Scope:** S
+**Scope:** M
 
 ---
 
-### - [x] Task 7: Смена пароля и обязательная смена временного
-
-**Description:** `POST /auth/change-password` (старый + новый, минимум 8 символов, новый ≠ старый).
-Пока `must_change_password=true`, все эндпоинты, кроме `change-password`, `logout`, `refresh` и `/me`,
-отвечают `403 password_change_required`. Событие `auth.password_changed`; остальные сессии
-пользователя отзываются.
-
-**Acceptance criteria:**
-- [ ] С временным паролем доступны только разрешённые эндпоинты
-- [ ] После смены флаг снят, старый пароль не работает, другие устройства разлогинены
-- [ ] Короткий пароль и новый = старый → понятные ошибки
-
-**Verification:** интеграционные тесты
-
-**Dependencies:** Task 5
-
-**Files:** `backend/app/identity/{router,service,deps}.py`, `backend/tests/identity/test_change_password.py`
-
-**Scope:** S
+## Checkpoint A: backend модуля готов
+- [ ] `uv run pytest --cov=app` зелёный, покрытие `app/directory` и `app/geo` ≥ 90%
+- [ ] ruff, mypy без ошибок
+- [ ] curl: создать заведение → админа → сотрудника → водителя с машиной и фото; всё видно в журнале
+- [ ] Матрица прав из спецификации = тесты (каждая клетка)
 
 ---
 
-## Checkpoint A: вход работает
-- [ ] Все тесты зелёные, ruff и mypy чистые
-- [ ] Вручную через curl: `create-admin` → вход → смена пароля → `/me` → refresh → logout
-- [ ] Показать пользователю, получить ОК
+## Phase 2: Веб-панель
+
+### - [ ] Task 7: Компонент карты `MapPicker` и поле «Ссылка 2GIS или координаты»
+
+**Description:**
+- `maplibre-gl` + стиль OpenFreeMap (URL в `VITE_MAP_STYLE_URL`).
+- `MapPicker`: карта Алматы, маркер, перетаскивание, клик ставит точку.
+- `LocationInput`: поле вставки → `/geo/parse` → маркер на карте и сообщение об ошибке.
+
+**Acceptance criteria:**
+- [ ] Вставка ссылки или координат ставит маркер и центрирует карту; ошибка разбора показывается под полем
+- [ ] Перетаскивание маркера меняет точку и ставит источник `map_pin`
+- [ ] Тесты логики (разбор ответа, состояние источника) без отрисовки карты (maplibre замокан)
+
+**Verification:** `npm test`; ручная проверка в браузере
+
+**Dependencies:** Checkpoint A
+
+**Files:** `web/package.json`, `web/src/components/{MapPicker,LocationInput}.tsx`, `web/src/api/geo.ts`, `web/src/components/LocationInput.test.tsx`, `web/.env.example`
+
+**Scope:** M
 
 ---
 
-## Phase 3: Управление пользователями (backend)
+### - [ ] Task 8: Раздел «Заведения»
 
-### - [x] Task 8: Создание, список, поиск и редактирование пользователей
-
-**Description:** `POST /users` (телефон, имя, роль → временный пароль в ответе один раз),
-`GET /users` (фильтры `role`, `active`, поиск `q` по имени и телефону, пагинация),
-`PATCH /users/{id}` (имя, телефон). Только `company_admin`. События `user.created`, `user.updated`.
+**Description:** Пункт меню и страница:
+- таблица: название, тип, адрес, админы, число сотрудников, статус;
+- поиск;
+- диалог создания и изменения: поля, `LocationInput` + `MapPicker` для точки забора, мультивыбор админов из пользователей `venue_admin`;
+- деактивация и активация.
 
 **Acceptance criteria:**
-- [ ] Созданный пользователь входит с временным паролем и обязан его сменить
-- [ ] Поиск по части имени и по номеру в любом формате находит пользователя
-- [ ] Остальные роли → 403; дубликат телефона → 409
+- [ ] Создание и изменение заведения с точкой на карте; список обновляется без перезагрузки
+- [ ] Мультивыбор админов показывает только `venue_admin`; сохранение отправляет полный список
+- [ ] Ошибки сервера (`point_outside_service_area` и др.) показываются по-русски у нужного поля
 
-**Verification:** интеграционные тесты
+**Verification:** `npm test` (страница с замоканным API); ручная проверка
 
 **Dependencies:** Task 7
 
-**Files:** `backend/app/identity/{users_router,users_service,schemas}.py`, `backend/tests/identity/test_users.py`
+**Files:** `web/src/features/venues/{api.ts,VenuesPage.tsx,VenueDialog.tsx,VenuesPage.test.tsx}`, `web/src/App.tsx`, `web/src/strings.ts`
 
 **Scope:** M
 
 ---
 
-### - [x] Task 9: Сброс пароля, деактивация и активация
+### - [ ] Task 9: Раздел «Водители»
 
-**Description:** `POST /users/{id}/reset-password` (новый временный пароль, все сессии отозваны),
-`POST /users/{id}/deactivate` и `/activate`. Нельзя применить к самому себе. События
-`user.password_reset`, `user.deactivated`, `user.activated`.
-
-**Acceptance criteria:**
-- [ ] После деактивации следующий же запрос пользователя → 401, refresh не работает
-- [ ] После сброса старый пароль не работает, новый временный требует смены
-- [ ] Действие над самим собой → 400 `cannot_modify_self`
-
-**Verification:** интеграционные тесты
-
-**Dependencies:** Task 8
-
-**Files:** `backend/app/identity/{users_router,users_service}.py`, `backend/tests/identity/test_user_admin_actions.py`
-
-**Scope:** S
-
----
-
-## Checkpoint B: backend модуля готов
-- [ ] Матрица прав из спецификации покрыта тестами для всех ролей и анонима
-- [ ] Покрытие `app/identity` и `app/audit` ≥ 90%
-- [ ] В журнале есть все события identity, в нём нет секретов (тест сканирует payload)
-- [ ] Показать пользователю, получить ОК
-
----
-
-## Phase 4: Веб-панель
-
-### - [x] Task 10: Каркас веб-панели, вход и смена пароля
-
-**Description:** Vite + React + TypeScript (strict), React Router, TanStack Query, прокси `/api` на
-backend. API-клиент: access в памяти, при 401 — один `refresh` через cookie и повтор запроса.
-Экраны «Вход» (маска `+7`) и «Смена временного пароля». Файл строк на русском. Если входит не
-`company_admin` → сообщение «Этот аккаунт работает в мобильном приложении».
+**Description:**
+- Таблица водителей: машина, мест, закреплённые заведения, отметка «не хватает данных», фильтр по ней.
+- Карточка водителя:
+  - дом (`LocationInput` + карта), заметка;
+  - закреплённые заведения;
+  - машина: госномер, марка, цвет, 4/6 мест;
+  - загрузка и предпросмотр фото.
 
 **Acceptance criteria:**
-- [ ] Админ входит, при временном пароле попадает на смену пароля, потом на главную
-- [ ] Перезагрузка страницы не разлогинивает (refresh через cookie)
-- [ ] Водитель видит сообщение про мобильное приложение и не получает доступ
+- [ ] Заполнение водителя целиком из карточки; отметка «не хватает данных» исчезает
+- [ ] Фото загружается с прогрессом/ошибкой, после загрузки видно новое
+- [ ] `plate_taken` и прочие ошибки показываются у поля
 
-**Verification:** `npm test` (маска телефона, повтор запроса после refresh), `npm run typecheck && npm run lint && npm run build`; ручная проверка в браузере
+**Verification:** `npm test`; ручная проверка
 
-**Dependencies:** Checkpoint B
+**Dependencies:** Task 7
 
-**Files:** `web/package.json`, `web/vite.config.ts`, `web/src/api/client.ts`, `web/src/features/auth/*`, `web/src/strings.ts`
-
-**Scope:** L (каркас)
-
----
-
-### - [x] Task 11: Страница «Пользователи»
-
-**Description:** Таблица с фильтром по роли, по активности и поиском; «Создать» (форма: телефон,
-имя, роль); окно с временным паролем и кнопкой «Скопировать», которое показывается один раз;
-действия «Сбросить пароль», «Деактивировать» / «Активировать» с подтверждением. Для своей строки
-действия недоступны.
-
-**Acceptance criteria:**
-- [ ] Создание, поиск, сброс и деактивация работают с реальным backend
-- [ ] Ошибки backend (дубликат телефона и т.п.) показываются понятным текстом
-- [ ] Временный пароль нельзя увидеть повторно после закрытия окна
-
-**Verification:** тесты компонентов (форма, окно пароля); ручная проверка всего сценария
-
-**Dependencies:** Task 10
-
-**Files:** `web/src/features/users/{UsersPage,CreateUserDialog,TempPasswordDialog,api}.tsx`
+**Files:** `web/src/features/drivers/{api.ts,DriversPage.tsx,DriverCard.tsx,DriversPage.test.tsx}`, `web/src/App.tsx`, `web/src/strings.ts`
 
 **Scope:** M
 
 ---
 
-### - [x] Task 12: Страница «Журнал событий»
+### - [ ] Task 10: Раздел «Сотрудники»
 
-**Description:** Таблица событий (время по Алматы, кто, действие по-русски, объект, детали),
-фильтры по пользователю, действию и периоду, подгрузка следующих страниц.
+**Description:** Все сотрудники:
+- фильтр по заведению, поиск, показать неактивных;
+- форма карточки: имя, телефон с маской, должность, точка, подсказка; заведение задаётся только при создании;
+- деактивация и активация.
 
 **Acceptance criteria:**
-- [ ] Действия из Task 11 сразу видны в журнале с автором
-- [ ] Время показано по Алматы (UTC+5), фильтр по периоду работает
-- [ ] Коды действий переведены на русский (`user.deactivated` → «Пользователь деактивирован»)
+- [ ] Создание, изменение и деактивация сотрудника; телефон в любом формате сохраняется как E.164
+- [ ] Фильтр по заведению и поиск по имени и телефону работают
+- [ ] Новые строки интерфейса — в `strings.ts`
 
-**Verification:** тест форматирования времени и перевода действий; ручная проверка
+**Verification:** `npm test`; ручная проверка
+
+**Dependencies:** Task 7
+
+**Files:** `web/src/features/employees/{api.ts,EmployeesPage.tsx,EmployeeDialog.tsx,EmployeesPage.test.tsx}`, `web/src/App.tsx`, `web/src/strings.ts`
+
+**Scope:** M
+
+---
+
+## Checkpoint B: веб-панель
+- [ ] Все проверки web зелёные, `npm run build` проходит
+- [ ] В браузере: заведение с двумя админами → водитель с машиной и фото → сотрудник по настоящей ссылке 2GIS
+- [ ] Показать вам на этом этапе (скриншоты или открыть в браузере)
+
+---
+
+## Phase 3: Мобильное приложение
+
+### - [ ] Task 11: Карта в приложении и список сотрудников с переключателем заведения
+
+**Description:**
+- `npx expo install react-native-maps`; компонент `MapPicker` (маркер перетаскивается).
+- Вкладка «Сотрудники» вместо заглушки:
+  - список с поиском;
+  - переключатель заведения, если их несколько (`/me/venues`), выбор запоминается;
+  - пустое состояние;
+  - кнопка «Добавить».
+- Сверить API `react-native-maps` с документацией Expo v58.
+
+**Acceptance criteria:**
+- [ ] Админ с одним заведением сразу видит список; с двумя — переключатель
+- [ ] Поиск по имени и телефону, обновление списка жестом вниз
+- [ ] Карта открывается в Expo Go на Android-эмуляторе
+
+**Verification:** `npm test` (логика переключателя и поиска), lint, typecheck; эмулятор Android
+
+**Dependencies:** Checkpoint A
+
+**Files:** `mobile/package.json`, `mobile/src/components/MapPicker.tsx`, `mobile/src/features/employees/{api.ts,useVenue.ts}`, `mobile/src/app/venue/staff/{_layout,index}.tsx`, `mobile/src/strings.ts`
+
+**Scope:** M
+
+---
+
+### - [ ] Task 12: Карточка сотрудника: добавить, изменить, убрать
+
+**Description:**
+- Экраны `staff/new` и `staff/[id]`: имя, телефон с маской (уже есть в приложении), должность.
+- Поле «Ссылка 2GIS или координаты» → `/geo/parse` → карта с маркером, маркер двигается пальцем.
+- Подсказка водителю.
+- «Убрать из списка» с подтверждением.
+
+**Acceptance criteria:**
+- [ ] Добавление сотрудника по ссылке 2GIS в эмуляторе → сотрудник сразу виден в веб-панели
+- [ ] Ошибки разбора и сервера показываются у полей; без точки сохранить нельзя
+- [ ] «Убрать из списка» спрашивает подтверждение и скрывает сотрудника
+
+**Verification:** `npm test` (валидация формы), lint, typecheck; эмулятор Android
 
 **Dependencies:** Task 11
 
-**Files:** `web/src/features/audit/{AuditPage,api,actionLabels}.ts(x)`
-
-**Scope:** S
-
----
-
-## Checkpoint C: веб-панель
-- [ ] `npm run build` без ошибок, тесты зелёные
-- [ ] Критерии успеха 1, 3, 4, 6, 7 из спецификации проверены в браузере
-- [ ] Показать пользователю, получить ОК
-
----
-
-## Phase 5: Мобильное приложение
-
-### - [x] Task 13: Каркас Expo, вход и смена пароля
-
-**Description:** Expo (последний стабильный SDK) + TypeScript (strict) + Expo Router + TanStack
-Query. Адрес API из `.env`. Токены в `expo-secure-store`, автоматический refresh. Экраны «Вход» и
-«Смена временного пароля». Если входит `company_admin` → «Этот аккаунт работает в веб-панели».
-
-**Acceptance criteria:**
-- [ ] Водитель входит на реальном телефоне через Expo Go и меняет временный пароль
-- [ ] Перезапуск приложения не разлогинивает
-- [ ] Админ компании видит сообщение про веб-панель
-
-**Verification:** `npm test`, `npm run typecheck && npm run lint`; ручная проверка на Android и iPhone
-
-**Dependencies:** Checkpoint B (от веб-панели не зависит)
-
-**Files:** `mobile/package.json`, `mobile/app/(auth)/{login,change-password}.tsx`, `mobile/src/api/client.ts`, `mobile/src/features/auth/session.ts`, `mobile/src/strings.ts`
-
-**Scope:** L (каркас)
-
----
-
-### - [x] Task 14: Навигация по ролям, профиль и выход
-
-**Description:** После входа маршрутизация по роли: водитель → вкладки «План», «Архив», «Профиль»;
-админ заведения → «Сотрудники», «Ночь», «Архив», «Профиль» (всё, кроме профиля, — заглушки).
-Профиль: имя, телефон, роль, «Сменить пароль», «Выйти». При 401 после неудачного refresh —
-возврат на экран входа.
-
-**Acceptance criteria:**
-- [ ] Каждая роль видит свои вкладки
-- [ ] «Выйти» отзывает токен на сервере и очищает хранилище
-- [ ] Деактивация админом в веб-панели → приложение возвращает на вход при следующем запросе
-
-**Verification:** тесты навигации по роли; ручная проверка на реальных телефонах
-
-**Dependencies:** Task 13
-
-**Files:** `mobile/app/(driver)/_layout.tsx`, `mobile/app/(venue)/_layout.tsx`, `mobile/app/profile.tsx`, `mobile/src/features/auth/useRoleRedirect.ts`
+**Files:** `mobile/src/app/venue/staff/{new,[id]}.tsx`, `mobile/src/features/employees/{EmployeeForm.tsx,validation.ts}`, `mobile/src/__tests__/employeeForm.test.ts`, `mobile/src/strings.ts`
 
 **Scope:** M
 
 ---
 
-## Checkpoint D (финал модуля identity)
-- [ ] Все 9 критериев успеха из `SPEC-identity.md` выполнены, 2 и 8 проверены на реальных Android и iPhone
-- [ ] Все тесты зелёные во всех трёх проектах, линтеры и проверка типов чистые
-- [ ] README с командами запуска
-- [ ] Показать пользователю → переходим к спецификации `directory` и `routing`
+### - [ ] Task 13: Профиль водителя: моя машина и мой дом
+
+**Description:**
+- В профиле водителя блок «Моя машина»: фото с токеном доступа в заголовке, марка, цвет, госномер с пробелами, мест.
+- Блок «Мой дом»: маленькая карта без перетаскивания.
+- Если данных нет: «Обратитесь к администратору».
+
+**Acceptance criteria:**
+- [ ] Водитель с машиной и фото видит всё в эмуляторе; без машины — понятное сообщение
+- [ ] Фото загружается с авторизацией (без токена в URL)
+- [ ] Профиль админа заведения не изменился
+
+**Verification:** lint, typecheck, тест форматирования госномера; эмулятор Android
+
+**Dependencies:** Task 11 (карта)
+
+**Files:** `mobile/src/components/ProfileScreen.tsx`, `mobile/src/features/driver/{api.ts,VehicleCard.tsx}`, `mobile/src/lib/plate.ts`, `mobile/src/__tests__/plate.test.ts`
+
+**Scope:** M
+
+---
+
+## Checkpoint C (финал)
+- [ ] Все 9 критериев успеха из SPEC-directory проверены (веб-панель + эмулятор Android; iPhone-симулятор — когда будет Xcode)
+- [ ] Все тесты, lint, typecheck, mypy зелёные; покрытие backend ≥ 90%
+- [ ] `docs/project-schema.md` и спецификация обновлены, если что-то поменялось; раздел «Отклонения от плана» в `plan.md`
+- [ ] Коммиты по задачам, push в `main`; итоговый отчёт
