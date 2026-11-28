@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.audit.router import router as audit_router
 from app.core.db import get_db
 from app.core.errors import register_error_handlers
+from app.directory.employees_router import router as employees_router
 from app.directory.venues_router import router as venues_router
 from app.geo.router import router as geo_router
 from app.identity.router import router as auth_router
@@ -40,6 +41,7 @@ def create_app() -> FastAPI:
     app.include_router(audit_router, prefix=API_PREFIX)
     app.include_router(geo_router, prefix=API_PREFIX)
     app.include_router(venues_router, prefix=API_PREFIX)
+    app.include_router(employees_router, prefix=API_PREFIX)
     return app
 
 

@@ -66,7 +66,7 @@ async def test_list_search_filters_and_pagination(
     assert await names(q="707123") == ["Асхат Сулейменов"]
     assert await names(role="driver") == ["Асхат Сулейменов", "Бауыржан Ахметов"]
     assert await names(role="driver", active="false") == ["Бауыржан Ахметов"]
-    assert await names(q="100%_") == []
+    assert await names(q="Ж%_") == []  # % и _ ищутся как символы, а не шаблон
 
     page = (await client.get(API, headers=headers, params={"limit": 2, "offset": 1})).json()
     assert page["total"] == 4

@@ -19,8 +19,7 @@ from app.identity.tokens import revoke_all_sessions
 
 def _search_condition(q: str) -> ColumnElement[bool]:
     condition: ColumnElement[bool] = User.full_name.ilike(name_pattern(q), escape="\\")
-    digits = phone_digits(q)
-    if digits:
+    for digits in phone_digits(q):
         condition = or_(condition, User.phone.like(f"%{digits}%"))
     return condition
 

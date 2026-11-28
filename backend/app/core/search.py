@@ -12,11 +12,14 @@ def name_pattern(q: str) -> str:
     return f"%{escape_like(q.strip())}%"
 
 
-def phone_digits(q: str) -> str | None:
-    """Цифры телефона для поиска «содержит» в E.164, если их достаточно (≥ 3)."""
+def phone_digits(q: str) -> list[str]:
+    """Варианты цифр телефона для поиска «содержит» в E.164 (нужно ≥ 3 цифр).
+
+    Номер, набранный с 8 («8 701 …»), ищем и как есть, и с 7 в начале (как он хранится).
+    """
     digits = re.sub(r"\D", "", q)
     if len(digits) < 3:
-        return None
-    if len(digits) == 11 and digits[0] == "8":
-        digits = "7" + digits[1:]
-    return digits
+        return []
+    if digits[0] == "8" and len(digits) >= 4:
+        return [digits, "7" + digits[1:]]
+    return [digits]
