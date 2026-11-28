@@ -6,12 +6,9 @@ from fastapi import APIRouter, Depends
 
 from app.geo.schemas import ParsedLocation, ParseIn
 from app.geo.service import HTTP_TIMEOUT_S, parse_location
-from app.identity.deps import require_role
-from app.identity.models import Role, User
+from app.identity.deps import AnyAdmin
 
 router = APIRouter(prefix="/geo", tags=["geo"])
-
-AdminOfAnyKind = Annotated[User, Depends(require_role(Role.COMPANY_ADMIN, Role.VENUE_ADMIN))]
 
 
 async def get_http_client() -> AsyncIterator[httpx.AsyncClient]:
@@ -26,6 +23,6 @@ HttpClient = Annotated[httpx.AsyncClient, Depends(get_http_client)]
 
 
 @router.post("/parse")
-async def parse(body: ParseIn, _: AdminOfAnyKind, http: HttpClient) -> ParsedLocation:
+async def parse(body: ParseIn, _: AnyAdmin, http: HttpClient) -> ParsedLocation:
     """Ссылка 2GIS или координаты → точка. Ничего не сохраняет."""
     return await parse_location(body.text, http)

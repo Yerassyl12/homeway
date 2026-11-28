@@ -1,6 +1,5 @@
 """Управление пользователями админом компании."""
 
-import re
 import uuid
 from typing import Any
 
@@ -10,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.service import record_event
 from app.core.errors import DomainError
+from app.core.search import name_pattern, phone_digits
 from app.core.security import generate_temp_password, hash_password
 from app.identity.models import Role, User
 from app.identity.phone import normalize_phone
@@ -17,17 +17,10 @@ from app.identity.service import create_user, phone_taken
 from app.identity.tokens import revoke_all_sessions
 
 
-def _escape_like(text: str) -> str:
-    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
 def _search_condition(q: str) -> ColumnElement[bool]:
-    q = q.strip()
-    condition: ColumnElement[bool] = User.full_name.ilike(f"%{_escape_like(q)}%", escape="\\")
-    digits = re.sub(r"\D", "", q)
-    if len(digits) >= 3:
-        if len(digits) == 11 and digits[0] == "8":
-            digits = "7" + digits[1:]
+    condition: ColumnElement[bool] = User.full_name.ilike(name_pattern(q), escape="\\")
+    digits = phone_digits(q)
+    if digits:
         condition = or_(condition, User.phone.like(f"%{digits}%"))
     return condition
 

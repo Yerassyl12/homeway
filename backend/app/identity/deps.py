@@ -70,3 +70,5 @@ def require_role(*roles: Role) -> Callable[..., Awaitable[User]]:
 
 
 CompanyAdmin = Annotated[User, Depends(require_role(Role.COMPANY_ADMIN))]
+AnyAdmin = Annotated[User, Depends(require_role(Role.COMPANY_ADMIN, Role.VENUE_ADMIN))]
+Driver = Annotated[User, Depends(require_role(Role.DRIVER))]
