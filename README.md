@@ -24,6 +24,7 @@ uv sync
 uv run alembic upgrade head
 uv run python -m app.cli create-admin --phone "+7 701 000 00 00" --name "Админ HomeWay"  # первый админ
 uv run uvicorn app.main:app --reload --port 8000       # http://localhost:8000/api/v1/health
+uv run python -m app.cli parse-location "https://go.2gis.com/6Vpix"   # проверить разбор ссылки 2GIS
 uv run pytest --cov=app                                # тесты (нужна запущенная db)
 uv run ruff check . && uv run mypy                     # линтер и типы
 ```
@@ -37,6 +38,9 @@ npm run dev            # http://localhost:5173 (запросы /api прокси
 npm test               # тесты
 npm run typecheck && npm run lint && npm run build
 ```
+
+Карта — MapLibre с бесплатными тайлами OpenFreeMap (без ключа). Другой стиль карты можно указать
+в `web/.env`: `VITE_MAP_STYLE_URL=...` (см. `web/.env.example`).
 
 ### Мобильное приложение (водитель и админ заведения)
 
@@ -56,5 +60,24 @@ npx expo start         # отсканируйте QR-код камерой (iPho
 npm test               # тесты
 npx tsc --noEmit && npx expo lint
 ```
+
+#### Android-эмулятор на Mac
+
+Эмулятор «HomeWay_Pixel» (Android 16 с Google Play) уже создан, SDK в `~/Library/Android/sdk`.
+
+```bash
+~/Library/Android/sdk/emulator/emulator -avd HomeWay_Pixel &   # запустить телефон
+# mobile/.env: EXPO_PUBLIC_API_URL=http://10.0.2.2:8000  (10.0.2.2 — это ваш Mac из эмулятора)
+cd mobile && npx expo start --android --localhost             # ставит Expo Go и открывает приложение
+```
+
+Если эмулятор восстановился из снимка со старой версией приложения — закройте Expo Go и снова
+выполните `npx expo start --android`. При первом открытии карты Android докачивает модуль
+Google Maps (минута-две), карта до этого серая.
+
+Карта в приложении — `react-native-maps` (встроен в Expo Go). Для своей сборки под Android
+понадобится бесплатный ключ Google Maps SDK — это шаг публикации, не разработки.
+
+Загруженные фото машин лежат в `backend/var/uploads` (не коммитится).
 
 База HomeWay слушает порт **5433** (5432 часто занят другими проектами).
