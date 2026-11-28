@@ -5,6 +5,7 @@ import { AuditPage } from './features/audit/AuditPage'
 import { useAuth } from './features/auth/useAuth'
 import { ChangePasswordPage } from './features/auth/ChangePasswordPage'
 import { LoginPage } from './features/auth/LoginPage'
+import { DriversPage } from './features/drivers/DriversPage'
 import { UsersPage } from './features/users/UsersPage'
 import { VenuesPage } from './features/venues/VenuesPage'
 
@@ -34,6 +35,7 @@ function Layout() {
         </div>
         <nav>
           <NavLink to="/venues">{t.nav.venues}</NavLink>
+          <NavLink to="/drivers">{t.nav.drivers}</NavLink>
           <NavLink to="/users">{t.nav.users}</NavLink>
           <NavLink to="/audit">{t.nav.audit}</NavLink>
         </nav>
@@ -48,6 +50,7 @@ function Layout() {
       <main className="content">
         <Routes>
           <Route path="/venues" element={<VenuesPage />} />
+          <Route path="/drivers" element={<DriversPage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/audit" element={<AuditPage />} />
           <Route path="*" element={<Navigate to="/users" replace />} />

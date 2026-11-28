@@ -430,3 +430,45 @@ select:focus {
 .checklist .checkbox {
   padding: 4px 0;
 }
+
+h3 {
+  margin: 8px 0 0;
+  font-size: 16px;
+}
+
+textarea {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.ok {
+  color: var(--ok);
+  margin: 0;
+}
+
+.plate {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--text);
+  border-radius: 4px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+.photo-row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.vehicle-photo {
+  width: 200px;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
