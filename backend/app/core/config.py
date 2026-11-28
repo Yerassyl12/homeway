@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     # Хранилище загруженных файлов (фото машин и т.п.).
     uploads_dir: str = "var/uploads"
 
+    # Сервер маршрутов Valhalla (infra/docker-compose.yml, сервис routing).
+    routing_url: str = "http://localhost:8002"
+    # Поправка времени в пути (1.0 — как считает Valhalla); подстроим по GPS-трекам из архива.
+    routing_duration_factor: float = 1.0
+    routing_timeout_s: float = 60.0
+
     @property
     def cookies_secure(self) -> bool:
         # В разработке веб-панель открывается по http://localhost.
