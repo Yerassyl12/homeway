@@ -28,3 +28,6 @@ web-build/
 
 # Claude Code локальные настройки
 .claude/settings.local.json
+
+# Загруженные файлы (фото машин) в разработке
+backend/var/
