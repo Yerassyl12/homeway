@@ -19,3 +19,11 @@ describe('formatPhoneInput', () => {
     }
   })
 })
+
+describe('formatPhoneInput backspace', () => {
+  it('erases the whole number one key at a time', () => {
+    let value = '+7 (701) 123-45-67'
+    for (let i = 0; i < 30 && value; i++) value = formatPhoneInput(value.slice(0, -1), value)
+    expect(value).toBe('')
+  })
+})

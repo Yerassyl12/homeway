@@ -45,7 +45,7 @@ export function CreateUserDialog({
             type="tel"
             placeholder="+7 (___) ___-__-__"
             value={phone}
-            onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
+            onChange={(e) => setPhone((prev) => formatPhoneInput(e.target.value, prev))}
           />
         </label>
         <label className="field">

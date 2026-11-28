@@ -46,7 +46,7 @@ export default function LoginScreen() {
         <Field
           label={t.login.phone}
           value={phone}
-          onChangeText={(v) => setPhone(formatPhoneInput(v))}
+          onChangeText={(v) => setPhone((prev) => formatPhoneInput(v, prev))}
           keyboardType="phone-pad"
           textContentType="telephoneNumber"
           autoComplete="tel"

@@ -6,8 +6,15 @@
  * - 11+ цифр, начинается с 7 или 8 → первая цифра — код страны;
  * - начинается с 8 → 8 — код страны (так в Казахстане набирают по привычке);
  * - иначе (например «701…») → это уже сам номер.
+ *
+ * `previous` — значение поля до правки. Если Backspace стёр только скобку, пробел или дефис,
+ * стираем и цифру перед ним — иначе маска вернёт символ обратно и поле не очистить.
  */
-export function formatPhoneInput(raw: string): string {
+export function formatPhoneInput(raw: string, previous = ''): string {
+  if (previous && raw.length < previous.length) {
+    const before = previous.replace(/\D/g, '')
+    if (raw.replace(/\D/g, '') === before) raw = before.length > 1 ? `+${before.slice(0, -1)}` : ''
+  }
   const trimmed = raw.trim()
   const digits = trimmed.replace(/\D/g, '')
   if (!digits) return ''

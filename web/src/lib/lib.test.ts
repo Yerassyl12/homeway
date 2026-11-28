@@ -73,3 +73,16 @@ describe('audit payload description', () => {
     )
   })
 })
+
+describe('formatPhoneInput backspace', () => {
+  it('erases the whole number one key at a time (mask does not put symbols back)', () => {
+    let value = '+7 (701) 123-45-67'
+    for (let i = 0; i < 30 && value; i++) value = formatPhoneInput(value.slice(0, -1), value)
+    expect(value).toBe('')
+  })
+
+  it('backspace over ")" removes the digit before it', () => {
+    expect(formatPhoneInput('+7 (701', '+7 (701)')).toBe('+7 (70')
+    expect(formatPhoneInput('+7 (701) 12', '+7 (701) 12-')).toBe('+7 (701) 1')
+  })
+})
