@@ -11,6 +11,7 @@ from app.directory.models import (
     VenueAdmin,
 )
 from app.identity.models import LoginAttempt, RefreshToken, User
+from app.routing.closures_models import RoadClosure
 
 __all__ = [
     "AuditEvent",
@@ -20,6 +21,7 @@ __all__ = [
     "Employee",
     "LoginAttempt",
     "RefreshToken",
+    "RoadClosure",
     "User",
     "Vehicle",
     "Venue",
