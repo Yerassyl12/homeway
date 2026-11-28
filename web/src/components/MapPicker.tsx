@@ -1,15 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl'
+import { Map as MapLibreMap, Marker, NavigationControl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { ALMATY, type Point } from '../api/geo'
-
-// Vite перекладывает библиотеку при сборке, и она теряет путь к своему фоновому обработчику.
-setWorkerUrl(workerUrl)
-
-/** Бесплатная карта OpenStreetMap без ключа; можно заменить через .env. */
-const STYLE_URL =
-  import.meta.env.VITE_MAP_STYLE_URL ?? 'https://tiles.openfreemap.org/styles/liberty'
+import { MAP_STYLE_URL } from './mapStyle'
 
 interface Props {
   point: Point | null
@@ -37,7 +30,7 @@ export function MapPicker({ point, onChange, height = 320, label }: Props) {
     if (!container.current) return
     const instance = new MapLibreMap({
       container: container.current,
-      style: STYLE_URL,
+      style: MAP_STYLE_URL,
       center: [ALMATY.lon, ALMATY.lat],
       zoom: 11,
       attributionControl: { compact: true },

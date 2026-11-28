@@ -22,6 +22,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'driver_profile.updated': 'Профиль водителя изменён',
   'vehicle.updated': 'Машина изменена',
   'vehicle.photo_updated': 'Фото машины обновлено',
+  'road_closure.created': 'Отмечено перекрытие дороги',
+  'road_closure.ended': 'Перекрытие снято',
 }
 
 export function actionLabel(code: string): string {
@@ -54,6 +56,11 @@ const FIELD_LABELS: Record<string, string> = {
   venue_id: 'заведение',
   driver_id: 'водитель',
   bytes: 'размер, байт',
+  center: 'место',
+  radius_m: 'радиус, м',
+  reason: 'причина',
+  ends_at: 'до',
+  source: 'кто отметил',
 }
 
 /** Значение для людей: точка — «43.253, 76.925», пусто — «—», списки — через запятую. */

@@ -7,6 +7,7 @@ import { ChangePasswordPage } from './features/auth/ChangePasswordPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { DriversPage } from './features/drivers/DriversPage'
 import { EmployeesPage } from './features/employees/EmployeesPage'
+import { RoadMapPage } from './features/roadmap/RoadMapPage'
 import { UsersPage } from './features/users/UsersPage'
 import { VenuesPage } from './features/venues/VenuesPage'
 
@@ -38,6 +39,7 @@ function Layout() {
           <NavLink to="/venues">{t.nav.venues}</NavLink>
           <NavLink to="/employees">{t.nav.employees}</NavLink>
           <NavLink to="/drivers">{t.nav.drivers}</NavLink>
+          <NavLink to="/roadmap">{t.nav.roadmap}</NavLink>
           <NavLink to="/users">{t.nav.users}</NavLink>
           <NavLink to="/audit">{t.nav.audit}</NavLink>
         </nav>
@@ -54,6 +56,7 @@ function Layout() {
           <Route path="/venues" element={<VenuesPage />} />
           <Route path="/employees" element={<EmployeesPage />} />
           <Route path="/drivers" element={<DriversPage />} />
+          <Route path="/roadmap" element={<RoadMapPage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/audit" element={<AuditPage />} />
           <Route path="*" element={<Navigate to="/venues" replace />} />
