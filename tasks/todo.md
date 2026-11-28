@@ -10,7 +10,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-directory.md](../docs/specs/SPEC-directo
 
 ## Phase 1: Backend
 
-### - [ ] Task 1: Модуль `geo`: точка, зона обслуживания, разбор ссылки 2GIS / координат
+### - [x] Task 1: Модуль `geo`: точка, зона обслуживания, разбор ссылки 2GIS / координат
 
 **Description:** Схема `PointIn/PointOut {lat, lon}`, проверка зоны обслуживания (прямоугольник
 из `.env`). Функция `parse_location(text)` понимает:
@@ -36,7 +36,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-directory.md](../docs/specs/SPEC-directo
 
 ---
 
-### - [ ] Task 2: Миграция и модели справочников, функция доступа
+### - [x] Task 2: Миграция и модели справочников, функция доступа
 
 **Description:** `geoalchemy2`; миграция `0003_directory`:
 - `venues`, `venue_admins`, `employees`, `driver_profiles`, `driver_preferred_venues`, `vehicles`;
@@ -61,7 +61,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-directory.md](../docs/specs/SPEC-directo
 
 ---
 
-### - [ ] Task 3: API заведений и их админов
+### - [x] Task 3: API заведений и их админов
 
 **Description:** Эндпоинты:
 - `/venues`: список с поиском и пагинацией, создание, карточка, PATCH, deactivate/activate;
@@ -85,7 +85,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-directory.md](../docs/specs/SPEC-directo
 
 ---
 
-### - [ ] Task 4: API сотрудников с изоляцией по заведениям
+### - [x] Task 4: API сотрудников с изоляцией по заведениям
 
 **Description:** Эндпоинты:
 - `GET/POST /venues/{id}/employees`;
@@ -110,7 +110,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-directory.md](../docs/specs/SPEC-directo
 
 ---
 
-### - [ ] Task 5: Хранилище файлов и обработка фото
+### - [x] Task 5: Хранилище файлов и обработка фото
 
 **Description:** `core/storage.py`:
 - интерфейс `Storage` (`save`, `open`, `delete`);
@@ -137,7 +137,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-directory.md](../docs/specs/SPEC-directo
 
 ---
 
-### - [ ] Task 6: API водителей: профиль, закреплённые заведения, машина, фото
+### - [x] Task 6: API водителей: профиль, закреплённые заведения, машина, фото
 
 **Description:** Эндпоинты:
 - `GET /drivers` с флагом полноты: есть дом и машина;
@@ -165,10 +165,10 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-directory.md](../docs/specs/SPEC-directo
 ---
 
 ## Checkpoint A: backend модуля готов
-- [ ] `uv run pytest --cov=app` зелёный, покрытие `app/directory` и `app/geo` ≥ 90%
-- [ ] ruff, mypy без ошибок
-- [ ] curl: создать заведение → админа → сотрудника → водителя с машиной и фото; всё видно в журнале
-- [ ] Матрица прав из спецификации = тесты (каждая клетка)
+- [x] `uv run pytest --cov=app` зелёный, покрытие `app/directory` и `app/geo` ≥ 90%
+- [x] ruff, mypy без ошибок
+- [x] curl: создать заведение → админа → сотрудника → водителя с машиной и фото; всё видно в журнале
+- [x] Матрица прав из спецификации = тесты (каждая клетка)
 
 ---
 

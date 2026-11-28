@@ -177,3 +177,24 @@ async def test_only_company_admin_lists_all_employees(
 
     assert (await client.get("/api/v1/employees", headers=venue_admin)).status_code == 403
     assert (await client.get("/api/v1/employees", headers=driver)).status_code == 403
+
+
+async def test_get_and_rename(
+    client: AsyncClient,
+    login_as: LoginAs,
+    venue_factory: VenueFactory,
+    employee_factory: EmployeeFactory,
+) -> None:
+    admin, headers = await login_as(Role.VENUE_ADMIN)
+    venue = await venue_factory(admins=[admin])
+    emp = await employee_factory(venue, full_name="Старое Имя", phone="+77010000001")
+
+    got = await client.get(f"/api/v1/employees/{emp.id}", headers=headers)
+    assert got.json()["full_name"] == "Старое Имя"
+    r = await client.patch(
+        f"/api/v1/employees/{emp.id}",
+        headers=headers,
+        json={"full_name": "Новое Имя", "phone": "8 701 000 00 02", "home_note": "  "},
+    )
+    assert r.json()["full_name"] == "Новое Имя" and r.json()["phone"] == "+77010000002"
+    assert r.json()["home_note"] is None
