@@ -51,3 +51,25 @@ describe('Almaty time', () => {
     expect(almatyNextDayStartUtc('2026-11-27')).toBe('2026-11-27T19:00:00.000Z')
   })
 })
+
+describe('audit payload description', () => {
+  it('formats points, lists and nested changes for people', async () => {
+    const { describePayload } = await import('../features/audit/actionLabels')
+
+    expect(
+      describePayload({
+        changes: {
+          pickup: [{ lat: 43.253, lon: 76.925 }, { lat: 43.26, lon: 76.93 }],
+          pickup_note: ['во дворе', null],
+          preferred_venues: { added: ['v1'], removed: [] },
+        },
+      }),
+    ).toBe(
+      'точка забора: 43.253, 76.925 → 43.26, 76.93; подсказка: во дворе → —; ' +
+        'закреплённые заведения: добавлены: v1, убраны: —',
+    )
+    expect(describePayload({ name: 'Мега', pickup: { lat: 43.2, lon: 76.9 } })).toBe(
+      'название: Мега; точка забора: 43.2, 76.9',
+    )
+  })
+})

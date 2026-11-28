@@ -10,6 +10,18 @@ export const ACTION_LABELS: Record<string, string> = {
   'user.password_reset': 'Пароль сброшен админом',
   'user.deactivated': 'Пользователь деактивирован',
   'user.activated': 'Пользователь активирован',
+  'venue.created': 'Заведение добавлено',
+  'venue.updated': 'Заведение изменено',
+  'venue.deactivated': 'Заведение отключено',
+  'venue.activated': 'Заведение включено',
+  'venue.admins_changed': 'Изменены админы заведения',
+  'employee.created': 'Сотрудник добавлен',
+  'employee.updated': 'Сотрудник изменён',
+  'employee.deactivated': 'Сотрудник убран из списка',
+  'employee.activated': 'Сотрудник возвращён в список',
+  'driver_profile.updated': 'Профиль водителя изменён',
+  'vehicle.updated': 'Машина изменена',
+  'vehicle.photo_updated': 'Фото машины обновлено',
 }
 
 export function actionLabel(code: string): string {
@@ -22,20 +34,60 @@ const FIELD_LABELS: Record<string, string> = {
   role: 'роль',
   device: 'устройство',
   via: 'через',
+  name: 'название',
+  kind: 'тип',
+  address_text: 'адрес',
+  pickup: 'точка забора',
+  pickup_note: 'подсказка',
+  home: 'дом (≈100 м)',
+  home_note: 'подсказка',
+  position: 'должность',
+  location_source: 'источник точки',
+  preferred_venues: 'закреплённые заведения',
+  notes: 'заметки',
+  plate: 'госномер',
+  make_model: 'марка',
+  color: 'цвет',
+  seats: 'мест',
+  added: 'добавлены',
+  removed: 'убраны',
+  venue_id: 'заведение',
+  driver_id: 'водитель',
+  bytes: 'размер, байт',
+}
+
+/** Значение для людей: точка — «43.253, 76.925», пусто — «—», списки — через запятую. */
+export function formatValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (Array.isArray(value)) return value.length ? value.map(formatValue).join(', ') : '—'
+  if (typeof value === 'object') {
+    const v = value as Record<string, unknown>
+    if (typeof v.lat === 'number' && typeof v.lon === 'number') return `${v.lat}, ${v.lon}`
+    return Object.entries(v)
+      .map(([k, x]) => `${FIELD_LABELS[k] ?? k}: ${formatValue(x)}`)
+      .join(', ')
+  }
+  return String(value)
 }
 
 /** Краткое описание payload для таблицы: «имя: Старое → Новое; телефон: …». */
 export function describePayload(payload: Record<string, unknown>): string {
   const parts: string[] = []
-  const changes = payload.changes as Record<string, [unknown, unknown]> | undefined
+  const changes = payload.changes as Record<string, unknown> | undefined
   if (changes) {
-    for (const [field, [before, after]] of Object.entries(changes)) {
-      parts.push(`${FIELD_LABELS[field] ?? field}: ${String(before)} → ${String(after)}`)
+    for (const [field, change] of Object.entries(changes)) {
+      const label = FIELD_LABELS[field] ?? field
+      // Обычно [было, стало]; для списков — {added, removed}.
+      if (Array.isArray(change) && change.length === 2) {
+        parts.push(`${label}: ${formatValue(change[0])} → ${formatValue(change[1])}`)
+      } else {
+        parts.push(`${label}: ${formatValue(change)}`)
+      }
     }
   }
   for (const [key, value] of Object.entries(payload)) {
     if (key === 'changes') continue
-    parts.push(`${FIELD_LABELS[key] ?? key}: ${String(value)}`)
+    parts.push(`${FIELD_LABELS[key] ?? key}: ${formatValue(value)}`)
   }
   return parts.join('; ')
 }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -86,19 +86,23 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Смена пароля' })).toBeInTheDocument()
   })
 
-  it('restores an admin session from cookie and opens users page', async () => {
+  it('restores an admin session from cookie and opens the venues page with all sections', async () => {
     fetchMock.mockImplementation((url: string) =>
       Promise.resolve(
         url.includes('/auth/refresh')
           ? json(200, { access_token: 'a', expires_in: 900, must_change_password: false, user: user('company_admin') })
-          : json(200, { items: [user('company_admin')], total: 1 }),
+          : json(200, { items: [], total: 0 }),
       ),
     )
 
     renderApp()
 
-    expect(await screen.findByRole('heading', { name: 'Пользователи' })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByText('это вы')).toBeInTheDocument())
+    expect(await screen.findByRole('heading', { name: 'Заведения' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation')
+    for (const section of ['Заведения', 'Сотрудники', 'Водители', 'Пользователи', 'Журнал событий']) {
+      expect(within(nav).getByRole('link', { name: section })).toBeInTheDocument()
+    }
+    await waitFor(() => expect(screen.getByText('Заведений нет')).toBeInTheDocument())
   })
 })
 
