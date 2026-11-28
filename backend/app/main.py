@@ -14,6 +14,7 @@ from app.directory.venues_router import router as venues_router
 from app.geo.router import router as geo_router
 from app.identity.router import router as auth_router
 from app.identity.users_router import router as users_router
+from app.routing.router import router as routing_router
 
 API_PREFIX = "/api/v1"
 
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(venues_router, prefix=API_PREFIX)
     app.include_router(employees_router, prefix=API_PREFIX)
     app.include_router(drivers_router, prefix=API_PREFIX)
+    app.include_router(routing_router, prefix=API_PREFIX)
     return app
 
 
