@@ -84,13 +84,19 @@ export function refreshSession(): Promise<TokenOut | null> {
   return refreshInFlight
 }
 
-export async function api<T>(
-  path: string,
-  options: { method?: string; body?: unknown; retry?: boolean } = {},
-): Promise<T> {
+interface RequestOptions {
+  method?: string
+  /** JSON-тело; FormData отправляется как multipart (для загрузки фото). */
+  body?: unknown
+  retry?: boolean
+}
+
+/** Запрос с токеном; при 401 — один refresh и повтор. Возвращает сырой ответ (ok). */
+async function request(path: string, options: RequestOptions): Promise<Response> {
   const { method = 'GET', body, retry = true } = options
   const headers: Record<string, string> = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
 
   let response: Response
@@ -98,7 +104,7 @@ export async function api<T>(
     response = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       credentials: 'same-origin',
     })
   } catch {
@@ -107,10 +113,20 @@ export async function api<T>(
 
   if (response.status === 401 && retry && !path.startsWith('/auth/')) {
     const refreshed = await refreshSession()
-    if (refreshed) return api<T>(path, { method, body, retry: false })
+    if (refreshed) return request(path, { method, body, retry: false })
     onSessionLost?.()
   }
   if (!response.ok) throw await parseError(response)
+  return response
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await request(path, options)
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+/** Файл, доступный только с токеном (например, фото машины). */
+export async function apiBlob(path: string): Promise<Blob> {
+  return (await request(path, {})).blob()
 }
