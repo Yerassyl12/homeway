@@ -127,3 +127,26 @@ async def test_routing_gets_exactly_the_active_closures(
     assert len(provider.closures) == 1
     lon, lat = provider.closures[0][0]
     assert abs(lat - keep.center_lat) < 0.001 and abs(lon - keep.center_lon) < 0.001
+
+
+def test_cli_route(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    import contextlib
+    import types
+
+    from app import cli
+    from app.routing import deps
+    from app.routing.fake import FakeProvider
+
+    async def fake_routing_for(db: object, http: object) -> FakeProvider:
+        return FakeProvider(closures=[[(76.9, 43.2)]])
+
+    async def no_dispose() -> None:
+        return None
+
+    monkeypatch.setattr(deps, "routing_for", fake_routing_for)
+    monkeypatch.setattr(cli, "SessionLocal", lambda: contextlib.nullcontext())
+    monkeypatch.setattr(cli, "engine", types.SimpleNamespace(dispose=no_dispose))
+
+    assert cli.main(["route", "43.26,76.92", "43.26, 76.93", "43.27,76.93"]) == 0
+    out = capsys.readouterr().out
+    assert "учтено перекрытий: 1" in out and "отрезок 2" in out

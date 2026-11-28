@@ -29,6 +29,17 @@ uv run pytest --cov=app                                # тесты (нужна 
 uv run ruff check . && uv run mypy                     # линтер и типы
 ```
 
+### Сервер маршрутов (Valhalla)
+
+```bash
+./infra/routing/update-map.sh      # первый раз и раз в неделю: карта Алматы → тайлы (~10–30 мин)
+docker compose -f infra/docker-compose.yml --env-file .env up -d routing
+cd backend && uv run pytest -m valhalla       # проверки на живом сервере маршрутов
+uv run python -m app.cli parse-location "43.26, 76.92"
+```
+
+Подробности — [infra/routing/README.md](infra/routing/README.md).
+
 ### Веб-панель (админ компании)
 
 ```bash

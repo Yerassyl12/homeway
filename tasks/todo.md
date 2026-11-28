@@ -9,7 +9,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 
 ## Phase 1: Сервер маршрутов
 
-### - [ ] Task 1: Valhalla в Docker с картой Алматы + проверка
+### - [x] Task 1: Valhalla в Docker с картой Алматы + проверка
 
 **Description:**
 - Сервис `routing` в `infra/docker-compose.yml`: `ghcr.io/valhalla/valhalla-scripted`, порт 8002, данные в `infra/routing/data/` (в `.gitignore`).
@@ -29,9 +29,9 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 Итог записать в `plan.md` («Отклонения» / решения).
 
 **Acceptance criteria:**
-- [ ] `./infra/routing/update-map.sh && docker compose up -d routing` с нуля → `curl localhost:8002/status` отвечает; сборка < 15 минут
-- [ ] Записано: работает ли `exclude_polygons` в матрице, и какой путь выбран для Task 3
-- [ ] Записано время матрицы 500×500 и маршрута из 7 точек
+- [x] `./infra/routing/update-map.sh && docker compose up -d routing` с нуля → `curl localhost:8002/status` отвечает; сборка < 15 минут
+- [x] Записано: работает ли `exclude_polygons` в матрице, и какой путь выбран для Task 3
+- [x] Записано время матрицы (реальная ночь и 500×500) и маршрута из 7 точек
 
 **Verification:** curl-запросы `/route` и `/sources_to_targets` с перекрытием и без; скрипт замера в `infra/routing/bench.py`
 
@@ -44,13 +44,13 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 ---
 
 ## Checkpoint A
-- [ ] Сервер маршрутов отвечает; решение по перекрытиям в матрице принято и записано
+- [x] Сервер маршрутов отвечает; решение по перекрытиям в матрице принято и записано
 
 ---
 
 ## Phase 2: Backend
 
-### - [ ] Task 2: `RoutingProvider`: матрица и маршрут через Valhalla
+### - [x] Task 2: `RoutingProvider`: матрица и маршрут через Valhalla
 
 **Description:**
 - `app/routing/provider.py`:
@@ -67,9 +67,9 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 - CLI `route lat,lon lat,lon …`.
 
 **Acceptance criteria:**
-- [ ] Матрица 250×130 собирается из блоков в правильном порядке (тест на подменённом Valhalla)
-- [ ] Нет связи / 5xx → `routing_unavailable`; точка без дороги → `unreachable_point` с индексом
-- [ ] Тесты `-m valhalla`: известная пара точек Алматы даёт правдоподобные время и км; маршрут из 7 точек < 0,5 с
+- [x] Матрица 250×130 собирается из блоков в правильном порядке (тест на подменённом Valhalla)
+- [x] Нет связи / 5xx → `routing_unavailable`; точка без дороги → `unreachable_point` с индексом
+- [x] Тесты `-m valhalla`: известная пара точек Алматы даёт правдоподобные время и км; маршрут из 7 точек < 0,5 с
 
 **Verification:** `uv run pytest tests/routing -q` и `uv run pytest -m valhalla tests/routing -q`; `uv run python -m app.cli route …`
 
@@ -81,7 +81,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 
 ---
 
-### - [ ] Task 3: Перекрытия дорог: таблица и подстановка в каждый расчёт
+### - [x] Task 3: Перекрытия дорог: таблица и подстановка в каждый расчёт
 
 **Description:**
 - Миграция `0004_road_closures`: таблица из спецификации, GiST-индекс.
@@ -95,9 +95,9 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 - Если по итогам Task 1 матрица перекрытия не учитывает — пересчёт затронутых пар маршрутом.
 
 **Acceptance criteria:**
-- [ ] Перекрытие действует с `starts_at` до срока или до снятия; в 08:00 перестаёт само (тест с `FakeClock`)
-- [ ] Каждый запрос к провайдеру получает ровно действующие перекрытия (тест)
-- [ ] Создание и снятие — в журнале с автором; радиус вне 20–300 м и точка вне зоны → понятные ошибки
+- [x] Перекрытие действует с `starts_at` до срока или до снятия; в 08:00 перестаёт само (тест с `FakeClock`)
+- [x] Каждый запрос к провайдеру получает ровно действующие перекрытия (тест)
+- [x] Создание и снятие — в журнале с автором; радиус вне 20–300 м и точка вне зоны → понятные ошибки
 
 **Verification:** pytest `tests/routing/test_closures.py`; `-m valhalla`: перекрытие удлиняет маршрут и матрицу, после снятия — как раньше
 
@@ -109,7 +109,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 
 ---
 
-### - [ ] Task 4: API: статус, проверка маршрута, перекрытия
+### - [x] Task 4: API: статус, проверка маршрута, перекрытия
 
 **Description:** Эндпоинты:
 - `GET /routing/status`: доступен ли сервер, дата карты, число действующих перекрытий;
@@ -119,9 +119,9 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 Только company_admin.
 
 **Acceptance criteria:**
-- [ ] Матрица прав: venue_admin и водитель → 403, аноним → 401 на каждом эндпоинте
-- [ ] `/routing/route` возвращает время, км, отрезки и линию; при выключенном Valhalla → 503 с понятным текстом
-- [ ] Покрытие `app/routing` ≥ 90%
+- [x] Матрица прав: venue_admin и водитель → 403, аноним → 401 на каждом эндпоинте
+- [x] `/routing/route` возвращает время, км, отрезки и линию; при выключенном Valhalla → 503 с понятным текстом
+- [x] Покрытие `app/routing` ≥ 90%
 
 **Verification:** pytest `tests/routing/test_api.py`; curl на живом сервере
 
@@ -134,15 +134,15 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 ---
 
 ## Checkpoint B: backend модуля готов
-- [ ] Все тесты зелёные, покрытие ≥ 90%, ruff и mypy без ошибок
-- [ ] `-m valhalla` зелёные на живом сервере
-- [ ] curl: перекрытие на пути А → Б удлиняет маршрут, после снятия — прежний
+- [x] Все тесты зелёные, покрытие ≥ 90%, ruff и mypy без ошибок
+- [x] `-m valhalla` зелёные на живом сервере
+- [x] curl: перекрытие на пути А → Б удлиняет маршрут, после снятия — прежний
 
 ---
 
 ## Phase 3: Веб-панель
 
-### - [ ] Task 5: Раздел «Карта дорог»: перекрытия
+### - [x] Task 5: Раздел «Карта дорог»: перекрытия
 
 **Description:**
 - Общий компонент `MapView`: несколько маркеров, круги (GeoJSON-слой), линия маршрута, клик по карте.
@@ -153,9 +153,9 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
   - плашка статуса сервера.
 
 **Acceptance criteria:**
-- [ ] Отмеченное перекрытие сразу видно кругом на карте и в списке; «Снять» убирает его в «Прошлые»
-- [ ] Срок по умолчанию — «До утра»; выбор даты для «На несколько дней»
-- [ ] Сервер маршрутов недоступен → понятная плашка, остальная страница работает
+- [x] Отмеченное перекрытие сразу видно кругом на карте и в списке; «Снять» убирает его в «Прошлые»
+- [x] Срок по умолчанию — «До утра»; выбор даты для «На несколько дней»
+- [x] Сервер маршрутов недоступен → понятная плашка, остальная страница работает
 
 **Verification:** `npm test` (форма и список с замоканной картой); скриншоты
 
@@ -167,7 +167,7 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 
 ---
 
-### - [ ] Task 6: «Проверить маршрут»
+### - [x] Task 6: «Проверить маршрут»
 
 **Description:**
 - На той же странице режим «Проверить маршрут»: точки А, Б, … кликами (до 10), их можно убирать.
@@ -176,9 +176,9 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 - Декодер polyline6 — 20 строк своего кода, с тестом.
 
 **Acceptance criteria:**
-- [ ] Две точки → линия по дорогам, время и км; три и больше → отрезки по порядку
-- [ ] Перекрытие на пути → после пересчёта линия обходит круг
-- [ ] Декодер polyline6 покрыт тестом на эталонной строке
+- [x] Две точки → линия по дорогам, время и км; три и больше → отрезки по порядку
+- [x] Перекрытие на пути → после пересчёта линия обходит круг
+- [x] Декодер polyline6 покрыт тестом на эталонной строке
 
 **Verification:** `npm test`; скриншот с перекрытием и объездом
 
@@ -191,7 +191,8 @@ Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.m
 ---
 
 ## Checkpoint C (финал)
-- [ ] 8 критериев успеха из SPEC-routing (критерий 2 — сравнение с 2GIS на 5 парах — вместе с вами)
-- [ ] Все проверки backend и web зелёные
-- [ ] README: как поднять и обновить карту; `plan.md` — отклонения; схема проекта обновлена
-- [ ] Коммиты по задачам, push в `main`; итоговый отчёт
+- [x] 7 из 8 критериев успеха SPEC-routing проверены
+- [ ] Критерий 2 — сравнение времени с 2GIS на 5 парах — **ждёт вас**
+- [x] Все проверки backend и web зелёные
+- [x] README: как поднять и обновить карту; `plan.md` — отклонения; схема проекта обновлена
+- [x] Коммиты по задачам, push в `main`; итоговый отчёт
