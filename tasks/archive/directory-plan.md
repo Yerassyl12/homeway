@@ -1,8 +1,8 @@
 # Implementation Plan: directory (модуль 2)
 
-Source spec: [docs/specs/SPEC-directory.md](../docs/specs/SPEC-directory.md)
-Карта модулей: [docs/CAPABILITY-MAP.md](../docs/CAPABILITY-MAP.md)
-Задачи: [tasks/todo.md](todo.md) · Прошлый модуль: [archive/identity-plan.md](archive/identity-plan.md)
+Source spec: [docs/specs/SPEC-directory.md](../../docs/specs/SPEC-directory.md)
+Карта модулей: [docs/CAPABILITY-MAP.md](../../docs/CAPABILITY-MAP.md)
+Задачи: [tasks/todo.md](directory-todo.md) · Прошлый модуль: [archive/identity-plan.md](identity-plan.md)
 
 > Статус: **ВЫПОЛНЕН** (2026-11-28). План одобрен 2026-11-28.
 

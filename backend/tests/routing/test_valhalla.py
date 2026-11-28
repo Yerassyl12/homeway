@@ -209,3 +209,48 @@ async def test_fake_provider() -> None:
     assert 1000 < (m.distances_m[0][1] or 0) < 1100  # 812 м × 1.3
     assert r.distance_m == 2 * (m.distances_m[0][1] or 0)
     assert fake.calls == ["matrix", "route"]
+
+
+async def test_isolated_point_gives_none_cells_instead_of_breaking_the_matrix() -> None:
+    """Valhalla отвечает 170 на весь блок, если хоть одна точка оторвана от сети."""
+    bad_lat = 43.2002
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        locations = body["sources"] + body["targets"]
+        if any(abs(loc["lat"] - bad_lat) < 1e-9 for loc in locations):
+            return httpx.Response(
+                400, json={"error_code": 170, "error": "Locations are in unconnected regions"}
+            )
+        return httpx.Response(
+            200,
+            json={
+                "sources_to_targets": [
+                    [{"time": 60, "distance": 1.0} for _ in body["targets"]]
+                    for _ in body["sources"]
+                ]
+            },
+        )
+
+    sources = pts(3)  # lat 43.2000, 43.2001, 43.2002 ← третья оторвана
+    targets = pts(2, offset=0.1)
+
+    m = await provider(handler).matrix(sources, targets)
+
+    assert m.durations_s == [[60, 60], [60, 60], [None, None]]
+    assert m.distances_m[2] == [None, None]
+
+
+async def test_isolated_point_in_route_is_reported_by_index() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        if request.url.path == "/route" or any(
+            abs(t["lat"] - 43.2001) < 1e-9 for t in body.get("targets", [])
+        ):
+            return httpx.Response(400, json={"error_code": 170, "error": "unconnected"})
+        return httpx.Response(200, json={"sources_to_targets": [[{"time": 1, "distance": 0.1}]]})
+
+    with pytest.raises(UnreachablePoint) as exc:
+        await provider(handler).route(pts(3))
+
+    assert exc.value.details == {"index": 1}

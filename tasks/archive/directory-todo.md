@@ -1,6 +1,6 @@
 # TODO: directory
 
-Plan: [plan.md](plan.md) · Spec: [SPEC-directory.md](../docs/specs/SPEC-directory.md)
+Plan: [plan.md](directory-plan.md) · Spec: [SPEC-directory.md](../../docs/specs/SPEC-directory.md)
 
 Общая проверка backend: `cd backend && uv run pytest && uv run ruff check . && uv run mypy app`
 Общая проверка web: `cd web && npm test && npm run lint && npm run typecheck && npm run build`

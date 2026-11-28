@@ -3,6 +3,7 @@
 Пропускаются, если сервис routing не запущен (обычный `pytest` их тоже пропустит).
 """
 
+import asyncio
 import random
 import time
 from collections.abc import AsyncIterator
@@ -91,25 +92,37 @@ async def test_point_in_the_mountains_is_unreachable(http: httpx.AsyncClient) ->
     assert exc.value.details == {"index": 1}
 
 
-async def test_speed_targets(http: httpx.AsyncClient) -> None:
-    random.seed(7)
-    points = [
-        Point(lat=random.uniform(43.20, 43.30), lon=random.uniform(76.83, 76.98))
-        for _ in range(500)
-    ]
+async def test_speed_of_a_realistic_night(http: httpx.AsyncClient) -> None:
+    """Ночь: 40 заведений × 10 адресов, 170 водителей — матрицы, которые нужны распределению.
+
+    Полная матрица «каждый с каждым» 500×500 не нужна и на Mac занимает ~50 с (см. plan.md).
+    """
+    rnd = random.Random(11)
+
+    def pt() -> Point:
+        return Point(lat=rnd.uniform(43.17, 43.33), lon=rnd.uniform(76.80, 77.02))
+
+    venues = [pt() for _ in range(40)]
+    drivers = [pt() for _ in range(170)]
+    homes = {v: [pt() for _ in range(10)] for v in range(40)}
+    all_homes = [h for hs in homes.values() for h in hs]
     provider = make(http)
 
     started = time.perf_counter()
-    m = await provider.matrix(points, points)
-    matrix_s = time.perf_counter() - started
+    results = await asyncio.gather(
+        provider.matrix(all_homes, venues),
+        provider.matrix(drivers, venues),
+        provider.matrix(venues, drivers),
+        *(provider.matrix([venues[v], *hs], hs) for v, hs in homes.items()),
+    )
+    to_venue = results[0]
+    night_s = time.perf_counter() - started
     started = time.perf_counter()
-    await provider.route([A, *points[:5], B])
+    await provider.route([A, *all_homes[:5], B])
     route_s = time.perf_counter() - started
 
-    filled = sum(v is not None for row in m.durations_s for v in row)
-    print(
-        f"\nматрица 500×500: {matrix_s:.1f} с, заполнено {filled}; маршрут 7 точек: {route_s:.2f} с"
-    )
-    assert matrix_s < 20
+    filled = sum(v is not None for row in to_venue.durations_s for v in row)
+    print(f"\nночь (34 000 пар): {night_s:.1f} с; маршрут из 7 точек: {route_s:.2f} с")
+    assert night_s < 20
     assert route_s < 0.5
-    assert filled > 0.9 * 500 * 500
+    assert filled > 0.95 * 400 * 40

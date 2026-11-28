@@ -23,11 +23,16 @@ from app.routing.provider import (
 )
 
 BLOCK = 100
-PARALLEL = 4
+PARALLEL = 8
 SNAP_RADIUS_M = 200
-# Коды ошибок Valhalla: рядом с точкой нет дороги / между точками нет пути.
+# Коды ошибок Valhalla: рядом с точкой нет дороги / точки в несвязанных частях дорожной сети
+# (двор, закрытая территория) / между точками нет пути.
 NO_EDGES_NEAR = {171}
+UNCONNECTED = {170}
 NO_PATH = {442, 443}
+# Точка, заведомо связанная с городской сетью (пр. Абая / ул. Розыбакиева) — для поиска
+# «оторванных» точек.
+CITY_CENTER = Point(lat=43.2389, lon=76.8897)
 
 
 class ValhallaError(Exception):
@@ -100,7 +105,51 @@ class ValhallaProvider:
 
     # --- Матрица ------------------------------------------------------------------------
 
+    async def _isolated(self, points: list[Point]) -> set[int]:
+        """Какие точки оторваны от городской сети (из центра до них не доехать)."""
+
+        async def check(index: int, p: Point) -> int | None:
+            try:
+                await self._matrix_request([CITY_CENTER], [p])
+            except ValhallaError as exc:
+                if exc.code in UNCONNECTED | NO_EDGES_NEAR:
+                    return index
+                raise
+            return None
+
+        found = await asyncio.gather(*(check(i, p) for i, p in enumerate(points)))
+        return {i for i in found if i is not None}
+
     async def _matrix_block(
+        self, sources: list[Point], targets: list[Point]
+    ) -> tuple[list[list[int | None]], list[list[int | None]]]:
+        """Блок матрицы. Одна «оторванная» точка не ломает весь блок: её клетки — None."""
+        try:
+            return await self._matrix_request(sources, targets)
+        except ValhallaError as exc:
+            if exc.code not in UNCONNECTED:
+                raise
+        bad = await self._isolated(sources + targets)
+        good_src = [i for i in range(len(sources)) if i not in bad]
+        good_dst = [j for j in range(len(targets)) if len(sources) + j not in bad]
+        durations: list[list[int | None]] = [[None] * len(targets) for _ in sources]
+        distances: list[list[int | None]] = [[None] * len(targets) for _ in sources]
+        if good_src and good_dst:
+            try:
+                sub_d, sub_m = await self._matrix_request(
+                    [sources[i] for i in good_src], [targets[j] for j in good_dst]
+                )
+            except ValhallaError as exc:
+                if exc.code not in UNCONNECTED:
+                    raise
+                return durations, distances
+            for row, i in enumerate(good_src):
+                for col, j in enumerate(good_dst):
+                    durations[i][j] = sub_d[row][col]
+                    distances[i][j] = sub_m[row][col]
+        return durations, distances
+
+    async def _matrix_request(
         self, sources: list[Point], targets: list[Point]
     ) -> tuple[list[list[int | None]], list[list[int | None]]]:
         data = await self._post(
@@ -158,6 +207,9 @@ class ValhallaProvider:
         except ValhallaError as exc:
             if exc.code in NO_EDGES_NEAR:
                 raise UnreachablePoint(await self._first_unreachable(points)) from exc
+            if exc.code in UNCONNECTED:
+                bad = await self._isolated(points)
+                raise UnreachablePoint(min(bad) if bad else len(points) - 1) from exc
             if exc.code in NO_PATH:
                 raise UnreachablePoint(len(points) - 1) from exc
             raise RoutingUnavailable() from exc

@@ -1,0 +1,17 @@
+{
+  "_comment": "Наши настройки поверх valhalla.json, который генерирует образ. Применяет patch-config.py.",
+  "service_limits": {
+    "auto": {
+      "max_matrix_location_pairs": 10000,
+      "max_matrix_distance": 200000
+    },
+    "max_exclude_polygons_length": 100000,
+    "max_radius": 200
+  },
+  "thor": {
+    "costmatrix": {
+      "allow_second_pass": true
+    },
+    "source_to_target_algorithm": "timedistancematrix"
+  }
+}

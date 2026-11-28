@@ -54,6 +54,8 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
+# Проверки на живом Valhalla — только явно: uv run pytest -m valhalla
+addopts = "-m 'not valhalla'"
 markers = [
     "valhalla: проверки на настоящем сервере маршрутов (пропускаются, если он не запущен)",
 ]

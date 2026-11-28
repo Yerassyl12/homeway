@@ -21,5 +21,28 @@ services:
       timeout: 3s
       retries: 20
 
+  # Сервер маршрутов: время и км по дорогам Алматы, объезд перекрытий.
+  # Карту готовит ./infra/routing/update-map.sh (данные в infra/routing/data/, не в git).
+  routing:
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    restart: unless-stopped
+    ports:
+      - "${ROUTING_PORT:-8002}:8002"
+    volumes:
+      - ./routing/data/valhalla:/custom_files
+    environment:
+      use_tiles_ignore_pbf: "False"   # пересобирать тайлы, когда PBF поменялся
+      build_elevation: "False"
+      build_admins: "True"
+      build_time_zones: "True"
+      build_tar: "True"
+      update_existing_config: "True"  # добавляет только недостающие ключи — наши лимиты остаются
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs localhost:8002/status || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 240
+      start_period: 60s
+
 volumes:
   db-data:
