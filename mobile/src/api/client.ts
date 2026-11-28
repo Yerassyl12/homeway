@@ -48,6 +48,11 @@ export function setOnSessionLost(handler: (() => void) | null): void {
   onSessionLost = handler
 }
 
+/** Заголовок авторизации для того, что грузится не через api() (например, <Image>). */
+export function authHeaders(): Record<string, string> {
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
+}
+
 export async function saveTokens(tokens: TokenOut): Promise<void> {
   accessToken = tokens.access_token
   if (tokens.refresh_token) await tokenStorage.set(tokens.refresh_token)

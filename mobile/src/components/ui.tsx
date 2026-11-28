@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -24,6 +25,17 @@ export function Screen({ children, center }: { children: ReactNode; center?: boo
   return (
     <SafeAreaView style={[styles.screen, center && styles.center]}>
       <View style={styles.inner}>{children}</View>
+    </SafeAreaView>
+  )
+}
+
+/** Экран с прокруткой — для форм, которые не влезают по высоте. */
+export function ScrollScreen({ children }: { children: ReactNode }) {
+  return (
+    <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
+      <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
     </SafeAreaView>
   )
 }
