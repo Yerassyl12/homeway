@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useSession } from '../features/auth/session'
 import { prettyPhone } from '../lib/phone'
 import { t } from '../strings'
-import { Button, Screen, Title, colors } from './ui'
+import { DriverInfo } from '../features/driver/DriverInfo'
+import { Button, ScrollScreen, Title, colors } from './ui'
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -20,20 +21,21 @@ export function ProfileScreen() {
   if (!user) return null
 
   return (
-    <Screen>
+    <ScrollScreen top>
       <Title>{t.tabs.profile}</Title>
       <View style={styles.card}>
         <Row label={t.profile.name} value={user.full_name} />
         <Row label={t.profile.phone} value={prettyPhone(user.phone)} />
         <Row label={t.profile.role} value={t.roles[user.role]} />
       </View>
+      {user.role === 'driver' && <DriverInfo />}
       <Button
         title={t.profile.changePassword}
         variant="secondary"
         onPress={() => router.push('/change-password')}
       />
       <Button title={t.profile.logout} variant="danger" onPress={() => void logout()} />
-    </Screen>
+    </ScrollScreen>
   )
 }
 

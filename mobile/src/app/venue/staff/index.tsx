@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useFocusEffect, useRouter } from 'expo-router'
@@ -23,21 +23,23 @@ export default function StaffScreen() {
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
 
-  // Мои заведения и последнее выбранное.
-  useEffect(() => {
-    let cancelled = false
-    Promise.all([myVenues(), venueChoice.get()]).then(
-      ([list, saved]) => {
-        if (cancelled) return
-        setVenues(list)
-        setVenue(pickVenue(list, saved))
-      },
-      (e: unknown) => !cancelled && setError(e instanceof ApiError ? e.message : t.common.error),
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  // Мои заведения (при каждом открытии вкладки: админ компании мог добавить новое).
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false
+      Promise.all([myVenues(), venueChoice.get()]).then(
+        ([list, saved]) => {
+          if (cancelled) return
+          setVenues(list)
+          setVenue((current) => pickVenue(list, current?.id ?? saved))
+        },
+        (e: unknown) => !cancelled && setError(e instanceof ApiError ? e.message : t.common.error),
+      )
+      return () => {
+        cancelled = true
+      }
+    }, []),
+  )
 
   const load = useCallback(
     () =>

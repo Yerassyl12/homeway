@@ -48,11 +48,6 @@ export function setOnSessionLost(handler: (() => void) | null): void {
   onSessionLost = handler
 }
 
-/** Заголовок авторизации для того, что грузится не через api() (например, <Image>). */
-export function authHeaders(): Record<string, string> {
-  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
-}
-
 export async function saveTokens(tokens: TokenOut): Promise<void> {
   accessToken = tokens.access_token
   if (tokens.refresh_token) await tokenStorage.set(tokens.refresh_token)
@@ -108,10 +103,14 @@ export function refreshSession(): Promise<TokenOut | null> {
   return refreshInFlight
 }
 
-export async function api<T>(
-  path: string,
-  options: { method?: string; body?: unknown; retry?: boolean } = {},
-): Promise<T> {
+interface RequestOptions {
+  method?: string
+  body?: unknown
+  retry?: boolean
+}
+
+/** Запрос с токеном; при 401 — один refresh и повтор. Возвращает успешный ответ. */
+async function request(path: string, options: RequestOptions): Promise<Response> {
   const { method = 'GET', body, retry = true } = options
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -130,10 +129,29 @@ export async function api<T>(
 
   if (response.status === 401 && retry && !path.startsWith('/auth/')) {
     const refreshed = await refreshSession()
-    if (refreshed) return api<T>(path, { method, body, retry: false })
+    if (refreshed) return request(path, { method, body, retry: false })
     onSessionLost?.()
   }
   if (!response.ok) throw await parseError(response)
+  return response
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await request(path, options)
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+/**
+ * Картинка, доступная только с токеном, как data URI для <Image>.
+ * (Заголовки в source у <Image> на Android не доходят до сервера.)
+ */
+export async function apiImage(path: string): Promise<string> {
+  const blob = await (await request(path, {})).blob()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(new ApiError(0, 'image_error', 'Не удалось загрузить фото'))
+    reader.readAsDataURL(blob)
+  })
 }

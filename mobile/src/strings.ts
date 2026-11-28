@@ -80,6 +80,17 @@ export const t = {
     homeRequired: 'Поставьте точку дома на карте',
     retry: 'Повторить',
   },
+  driver: {
+    vehicle: 'Моя машина',
+    photo: 'Фото машины',
+    makeModel: 'Марка',
+    color: 'Цвет',
+    seats: 'Мест для пассажиров',
+    seatsValue: (n: number) => (n === 6 ? '6 (7-местная)' : '4 (легковая)'),
+    noVehicle: 'Машина не указана. Обратитесь к администратору HomeWay.',
+    home: 'Мой дом',
+    noHome: 'Домашний адрес не указан. Обратитесь к администратору HomeWay.',
+  },
   location: {
     placeholder: 'https://go.2gis.com/… или 43.26, 76.92',
     find: 'Найти на карте',

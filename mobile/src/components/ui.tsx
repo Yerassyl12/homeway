@@ -30,9 +30,12 @@ export function Screen({ children, center }: { children: ReactNode; center?: boo
 }
 
 /** Экран с прокруткой — для форм, которые не влезают по высоте. */
-export function ScrollScreen({ children }: { children: ReactNode }) {
+export function ScrollScreen({ children, top }: { children: ReactNode; top?: boolean }) {
   return (
-    <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView
+      style={styles.screen}
+      edges={top ? ['top', 'left', 'right'] : ['left', 'right', 'bottom']}
+    >
       <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
