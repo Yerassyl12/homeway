@@ -10,7 +10,7 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
 
 ## Phase 1: Backend
 
-### - [ ] Task 1: Таблицы смены и правила сроков
+### - [x] Task 1: Таблицы смены и правила сроков
 
 **Description:**
 - Миграция `0005_shifts`: `night_requests`, `night_request_items` (частичный UNIQUE на активные), `driver_shift_absences`.
@@ -31,7 +31,7 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
 
 ---
 
-### - [ ] Task 2: Просмотр смены и ответ «нужна ли»
+### - [x] Task 2: Просмотр смены и ответ «нужна ли»
 
 **Description:**
 - `GET /venues/{id}/shifts/{date|today}`: заявка, люди, сроки, флаги «можно ответить / можно добавить», быстрые кнопки времени.
@@ -49,7 +49,7 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
 
 ---
 
-### - [ ] Task 3: Люди в заявке
+### - [x] Task 3: Люди в заявке
 
 **Description:**
 - `POST …/items`: `{employee_id, exit_time, override?}`.
@@ -71,7 +71,7 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
 
 ---
 
-### - [ ] Task 4: Для админа компании и для dispatch
+### - [x] Task 4: Для админа компании и для dispatch
 
 **Description:**
 - `GET /shifts/{date}`: по каждому активному заведению — ответ (вовремя / поздно / нет), примерно человек, отмечено, поздних изменений.
