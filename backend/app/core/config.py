@@ -37,6 +37,15 @@ class Settings(BaseSettings):
     routing_duration_factor: float = 1.1
     routing_timeout_s: float = 60.0
 
+    # Смена (время Алматы, «ЧЧ:ММ»). Смена — календарная дата; время до полудня — следующий день.
+    shift_answer_deadline: str = "18:00"  # «нужна ли развозка, ~сколько человек»
+    shift_list_deadline: str = "21:00"  # точный список: кто и во сколько
+    shift_window_start: str = "18:00"  # время выхода — не раньше
+    shift_window_end: str = "08:00"  # … и не позже (следующего утра)
+    shift_quick_times: str = (
+        "22:00,22:30,23:00,23:30,00:00,00:30,01:00,01:30,02:00,02:30,03:00,03:30,04:00"
+    )
+
     @property
     def cookies_secure(self) -> bool:
         # В разработке веб-панель открывается по http://localhost.

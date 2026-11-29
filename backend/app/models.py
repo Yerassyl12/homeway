@@ -12,14 +12,18 @@ from app.directory.models import (
 )
 from app.identity.models import LoginAttempt, RefreshToken, User
 from app.routing.closures_models import RoadClosure
+from app.shifts.models import DriverShiftAbsence, NightRequest, NightRequestItem
 
 __all__ = [
     "AuditEvent",
     "Base",
     "DriverPreferredVenue",
     "DriverProfile",
+    "DriverShiftAbsence",
     "Employee",
     "LoginAttempt",
+    "NightRequest",
+    "NightRequestItem",
     "RefreshToken",
     "RoadClosure",
     "User",
