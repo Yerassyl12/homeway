@@ -1,6 +1,6 @@
 # Spec: routing — V1
 
-> Модуль из [CAPABILITY-MAP.md](../CAPABILITY-MAP.md). Статус: **ОДОБРЕНО и РЕАЛИЗОВАНО** (2026-11-28). Результаты проверки и отклонения — в [tasks/archive/routing-plan.md](../../tasks/archive/routing-plan.md) (до архивации — tasks/plan.md).
+> Модуль из [CAPABILITY-MAP.md](../CAPABILITY-MAP.md). Статус: **ОДОБРЕНО и РЕАЛИЗОВАНО** (2026-11-28). Результаты проверки и отклонения — в [tasks/archive/routing-plan.md](../../tasks/archive/routing-plan.md) .
 > Зависит от: ничего (данные), `identity` (права и журнал для перекрытий).
 
 ## Objective

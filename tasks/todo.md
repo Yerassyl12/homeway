@@ -1,198 +1,167 @@
-# TODO: routing
+# TODO: night-orders
 
-Plan: [plan.md](plan.md) · Spec: [SPEC-routing.md](../docs/specs/SPEC-routing.md)
+Plan: [plan.md](plan.md) · Spec: [SPEC-night-orders.md](../docs/specs/SPEC-night-orders.md)
 
-Общая проверка backend: `cd backend && uv run pytest && uv run ruff check . && uv run mypy app`
-Общая проверка web: `cd web && npm test && npm run lint && npm run typecheck && npm run build`
+Проверки: backend `uv run pytest && uv run ruff check . && uv run mypy app`;
+web `npm test && npm run lint && npm run typecheck && npm run build`;
+mobile `npm test && npx expo lint && npx tsc --noEmit`.
 
 ---
 
-## Phase 1: Сервер маршрутов
+## Phase 1: Backend
 
-### - [x] Task 1: Valhalla в Docker с картой Алматы + проверка
+### - [ ] Task 1: Таблицы смены и правила сроков
 
 **Description:**
-- Сервис `routing` в `infra/docker-compose.yml`: `ghcr.io/valhalla/valhalla-scripted`, порт 8002, данные в `infra/routing/data/` (в `.gitignore`).
-- Скрипт `infra/routing/update-map.sh`:
-  - скачать Казахстан с Geofabrik;
-  - обрезать `osmium extract` (в контейнере) до прямоугольника Алматы + 10 км;
-  - пересобрать тайлы;
-  - записать дату карты.
-- Поднятые лимиты: `max_matrix_location_pairs`, `max_exclude_polygons_length`.
+- Миграция `0005_shifts`: `night_requests`, `night_request_items` (частичный UNIQUE на активные), `driver_shift_absences`.
+- `app/shifts/rules.py`:
+  - дата смены «сегодня» по Алматы;
+  - `exit_at(shift_date, "01:00")`: время до 12:00 → следующий день;
+  - окно 18:00–08:00;
+  - сроки 18:00 / 21:00 из настроек;
+  - `answer_state(now)` → вовремя / поздно / закрыто;
+  - `can_add(now, role)`.
 
-Затем **проверка**:
-1. Маршрут и матрица отвечают.
-2. Перекрытие (`exclude_polygons`) удлиняет **маршрут** через перекрытую улицу.
-3. Проверяем, удлиняет ли оно и **матрицу**.
-4. Замер матрицы 500×500 (блоками) на случайных точках Алматы.
+**Acceptance:**
+- [ ] `00:30` смены 28-го = 29-е 00:30 Алматы; `17:00` и `09:00` → ошибка `exit_time_outside_shift`
+- [ ] Границы 17:59 / 18:00 / 20:59 / 21:00 — тесты; админ компании — без сроков
+- [ ] upgrade / downgrade / check миграции
 
-Итог записать в `plan.md` («Отклонения» / решения).
+**Files:** `backend/alembic/versions/0005_shifts.py`, `backend/app/shifts/{models,rules}.py`, `backend/app/core/config.py`, `backend/app/models.py`, `backend/tests/shifts/test_rules.py`
 
-**Acceptance criteria:**
-- [x] `./infra/routing/update-map.sh && docker compose up -d routing` с нуля → `curl localhost:8002/status` отвечает; сборка < 15 минут
-- [x] Записано: работает ли `exclude_polygons` в матрице, и какой путь выбран для Task 3
-- [x] Записано время матрицы (реальная ночь и 500×500) и маршрута из 7 точек
+---
 
-**Verification:** curl-запросы `/route` и `/sources_to_targets` с перекрытием и без; скрипт замера в `infra/routing/bench.py`
+### - [ ] Task 2: Просмотр смены и ответ «нужна ли»
 
-**Dependencies:** нет
+**Description:**
+- `GET /venues/{id}/shifts/{date|today}`: заявка, люди, сроки, флаги «можно ответить / можно добавить», быстрые кнопки времени.
+- `PUT …/answer`:
+  - `{needed, expected_people}`;
+  - после 18:00 — `answered_late`;
+  - после 21:00 — только админ компании.
 
-**Files:** `infra/docker-compose.yml`, `infra/routing/{update-map.sh,valhalla-overrides.json,bench.py,README.md}`, `.gitignore`
+**Acceptance:**
+- [ ] Ответ до 18:00 — вовремя, 18:30 — поздно, 21:30 у админа заведения → `409 deadline_passed`
+- [ ] Чужое заведение → 404; водитель → 403; журнал `shift.answered`
+- [ ] `expected_people` 1–200, при `needed=false` обнуляется
 
-**Scope:** M
+**Files:** `backend/app/shifts/{schemas,service,router}.py`, `backend/app/main.py`, `backend/tests/shifts/test_answer.py`
+
+---
+
+### - [ ] Task 3: Люди в заявке
+
+**Description:**
+- `POST …/items`: `{employee_id, exit_time, override?}`.
+- `PATCH /shift-items/{id}`: время, разовый адрес.
+- `POST /shift-items/{id}/cancel`.
+- Правила:
+  - добавлять админ заведения может до 21:00, админ компании — всегда (`added_late`);
+  - менять и снимать — всегда;
+  - только активные сотрудники своего заведения, без повторов.
+- Разовый адрес — та же схема `Location`, что и в `directory`.
+- Журнал `shift.item_added|updated|cancelled`, координаты округлены.
+
+**Acceptance:**
+- [ ] После 21:00 админ заведения: добавить → 409, поменять время / снять → можно
+- [ ] Повтор человека → 409; чужой сотрудник → 404; убранный сотрудник → 422
+- [ ] Разовый адрес не меняет карточку сотрудника
+
+**Files:** `backend/app/shifts/{schemas,service,router}.py`, `backend/tests/shifts/{test_items,test_isolation}.py`
+
+---
+
+### - [ ] Task 4: Для админа компании и для dispatch
+
+**Description:**
+- `GET /shifts/{date}`: по каждому активному заведению — ответ (вовремя / поздно / нет), примерно человек, отмечено, поздних изменений.
+- `GET /shifts/{date}/late?since=`: поздние ответы для уведомления.
+- `GET/PUT/DELETE /shifts/{date}/absences[/{driver_id}]`.
+- `GET /shifts/{date}/input`:
+  - люди: итоговая точка, время, заведение и точка забора;
+  - водители без отметки «не работает», у которых заполнены дом и машина.
+
+**Acceptance:**
+- [ ] Сводка показывает «не ответили» для заведений без ответа
+- [ ] Водитель с отметкой не попадает в `/input`; снятые люди не попадают
+- [ ] Только админ компании (403 остальным)
+
+**Files:** `backend/app/shifts/{service,router,schemas}.py`, `backend/tests/shifts/test_company.py`
 
 ---
 
 ## Checkpoint A
-- [x] Сервер маршрутов отвечает; решение по перекрытиям в матрице принято и записано
+- [ ] Все тесты, покрытие `app/shifts` ≥ 90%, ruff, mypy; curl-сценарий «18:00 / 21:00» с подменой времени
 
 ---
 
-## Phase 2: Backend
+## Phase 2: Приложение
 
-### - [x] Task 2: `RoutingProvider`: матрица и маршрут через Valhalla
+### - [ ] Task 5: Вкладка «Смена» — ответ «нужна ли»
 
 **Description:**
-- `app/routing/provider.py`:
-  - типы `Point`, `Matrix`, `Route`, `Leg`;
-  - протокол `RoutingProvider`;
-  - ошибки `RoutingUnavailable` (503) и `UnreachablePoint` (422, с номером точки).
-- `valhalla.py`:
-  - матрица блоками 100×100, не больше 4 одновременно;
-  - маршрут с отрезками и линией polyline6;
-  - коэффициент времени;
-  - перекрытия передаются аргументом.
-- `fake.py`: расстояние по прямой × 1.3, 40 км/ч.
-- Настройки `ROUTING_URL`, `ROUTING_DURATION_FACTOR`.
-- CLI `route lat,lon lat,lon …`.
+- Вкладка «Ночь» → «Смена».
+- Шапка: дата, переключатель заведения, сроки с обратным отсчётом.
+- Блок «Нужна ли сегодня развозка?»: «Да» + число людей → «≈ N машин»; «Нет».
+- После 18:00 — пометка «поздний ответ».
 
-**Acceptance criteria:**
-- [x] Матрица 250×130 собирается из блоков в правильном порядке (тест на подменённом Valhalla)
-- [x] Нет связи / 5xx → `routing_unavailable`; точка без дороги → `unreachable_point` с индексом
-- [x] Тесты `-m valhalla`: известная пара точек Алматы даёт правдоподобные время и км; маршрут из 7 точек < 0,5 с
+**Acceptance:**
+- [ ] 9 человек → «≈ 3 машины»; ответ сохраняется и виден после перезапуска
+- [ ] После 21:00 блок только для чтения с подсказкой «Позвоните администратору HomeWay»
 
-**Verification:** `uv run pytest tests/routing -q` и `uv run pytest -m valhalla tests/routing -q`; `uv run python -m app.cli route …`
-
-**Dependencies:** Task 1
-
-**Files:** `backend/app/routing/{__init__,provider,valhalla,fake}.py`, `backend/app/core/config.py`, `backend/app/cli.py`, `backend/tests/routing/{test_valhalla,test_valhalla_live}.py`, `backend/pyproject.toml` (маркер)
-
-**Scope:** M
+**Files:** `mobile/src/app/venue/{_layout,shift}.tsx`, `mobile/src/features/shift/{api.ts,AnswerCard.tsx,cars.ts}`, `mobile/src/__tests__/shift.test.ts`, `mobile/src/strings.ts`
 
 ---
 
-### - [x] Task 3: Перекрытия дорог: таблица и подстановка в каждый расчёт
+### - [ ] Task 6: Список, окно времени, разовый адрес
 
 **Description:**
-- Миграция `0004_road_closures`: таблица из спецификации, GiST-индекс.
-- Сервис:
-  - создать: круг строит `ST_Buffer`;
-  - снять досрочно;
-  - список «действующие / прошлые»;
-  - `active_closures(at)`.
-- Срок по умолчанию «до утра» — ближайшие 08:00 по Алматы.
-- `get_routing()` загружает действующие перекрытия и отдаёт провайдер, который подставляет их в каждый запрос.
-- Если по итогам Task 1 матрица перекрытия не учитывает — пересчёт затронутых пар маршрутом.
+- Сотрудники с галочками и временем справа, поиск.
+- Галочка → окно времени: быстрые кнопки, «другое время», «Другой адрес на сегодня» (`LocationField`).
+- Последнее выбранное время предлагается по умолчанию.
+- После 21:00: только отмеченные, без добавления.
 
-**Acceptance criteria:**
-- [x] Перекрытие действует с `starts_at` до срока или до снятия; в 08:00 перестаёт само (тест с `FakeClock`)
-- [x] Каждый запрос к провайдеру получает ровно действующие перекрытия (тест)
-- [x] Создание и снятие — в журнале с автором; радиус вне 20–300 м и точка вне зоны → понятные ошибки
+**Acceptance:**
+- [ ] Отметить 9 человек с двумя разными временами — быстро (проверка в эмуляторе)
+- [ ] Снять галочку / поменять время после 21:00 работает, добавить — нет
+- [ ] Разовый адрес виден значком у человека
 
-**Verification:** pytest `tests/routing/test_closures.py`; `-m valhalla`: перекрытие удлиняет маршрут и матрицу, после снятия — как раньше
-
-**Dependencies:** Task 2
-
-**Files:** `backend/alembic/versions/0004_road_closures.py`, `backend/app/routing/{closures_models,closures_service,deps}.py`, `backend/app/models.py`, `backend/tests/routing/test_closures.py`
-
-**Scope:** M
+**Files:** `mobile/src/features/shift/{StaffList.tsx,TimeSheet.tsx,lastTime.ts}`, `mobile/src/app/venue/shift.tsx`, тесты
 
 ---
 
-### - [x] Task 4: API: статус, проверка маршрута, перекрытия
-
-**Description:** Эндпоинты:
-- `GET /routing/status`: доступен ли сервер, дата карты, число действующих перекрытий;
-- `POST /routing/route`: 2–10 точек;
-- `GET /road-closures?state=active|past`, `POST /road-closures`, `POST /road-closures/{id}/end`.
-
-Только company_admin.
-
-**Acceptance criteria:**
-- [x] Матрица прав: venue_admin и водитель → 403, аноним → 401 на каждом эндпоинте
-- [x] `/routing/route` возвращает время, км, отрезки и линию; при выключенном Valhalla → 503 с понятным текстом
-- [x] Покрытие `app/routing` ≥ 90%
-
-**Verification:** pytest `tests/routing/test_api.py`; curl на живом сервере
-
-**Dependencies:** Task 3
-
-**Files:** `backend/app/routing/{schemas,router}.py`, `backend/app/main.py`, `backend/tests/routing/test_api.py`
-
-**Scope:** M
-
----
-
-## Checkpoint B: backend модуля готов
-- [x] Все тесты зелёные, покрытие ≥ 90%, ruff и mypy без ошибок
-- [x] `-m valhalla` зелёные на живом сервере
-- [x] curl: перекрытие на пути А → Б удлиняет маршрут, после снятия — прежний
+## Checkpoint B
+- [ ] Эмулятор Android: весь сценарий админа заведения; lint, typecheck, тесты
 
 ---
 
 ## Phase 3: Веб-панель
 
-### - [x] Task 5: Раздел «Карта дорог»: перекрытия
+### - [ ] Task 7: Раздел «Смена» — сводка и поздние ответы
 
 **Description:**
-- Общий компонент `MapView`: несколько маркеров, круги (GeoJSON-слой), линия маршрута, клик по карте.
-- Раздел «Карта дорог»:
-  - действующие перекрытия красными кругами;
-  - «Отметить перекрытие»: клик → радиус → причина → срок (кнопки «До утра» / «На несколько дней» с датой / «Пока не сниму»);
-  - список «Действующие / Прошлые» с кнопкой «Снять»;
-  - плашка статуса сервера.
+- Дата (по умолчанию сегодня).
+- Таблица заведений:
+  - статус ответа: вовремя / поздно / **не ответили** (красным);
+  - примерно человек, отмечено, поздние изменения.
+- Счётчик «поздние ответы» в меню (опрос раз в 30 с) и всплывающее сообщение.
 
-**Acceptance criteria:**
-- [x] Отмеченное перекрытие сразу видно кругом на карте и в списке; «Снять» убирает его в «Прошлые»
-- [x] Срок по умолчанию — «До утра»; выбор даты для «На несколько дней»
-- [x] Сервер маршрутов недоступен → понятная плашка, остальная страница работает
-
-**Verification:** `npm test` (форма и список с замоканной картой); скриншоты
-
-**Dependencies:** Checkpoint B
-
-**Files:** `web/src/components/MapView.tsx`, `web/src/features/roadmap/{api.ts,RoadMapPage.tsx,ClosureForm.tsx,RoadMapPage.test.tsx}`, `web/src/App.tsx`, `web/src/strings.ts`
-
-**Scope:** M
+**Files:** `web/src/features/shift/{api.ts,ShiftPage.tsx,LateAnswersNotifier.tsx,ShiftPage.test.tsx}`, `web/src/App.tsx`, `web/src/strings.ts`
 
 ---
 
-### - [x] Task 6: «Проверить маршрут»
+### - [ ] Task 8: Заявка заведения и водители
 
 **Description:**
-- На той же странице режим «Проверить маршрут»: точки А, Б, … кликами (до 10), их можно убирать.
-- Показываем линию, общее время и км, время и км по отрезкам.
-- Перекрытия видны на той же карте, поэтому объезд виден глазами.
-- Декодер polyline6 — 20 строк своего кода, с тестом.
+- Карточка заведения на смену:
+  - ответить за заведение;
+  - добавить, снять, поменять время и адрес без сроков (поздние помечены).
+- Вкладка «Водители»: переключатель «не работает» + причина.
 
-**Acceptance criteria:**
-- [x] Две точки → линия по дорогам, время и км; три и больше → отрезки по порядку
-- [x] Перекрытие на пути → после пересчёта линия обходит круг
-- [x] Декодер polyline6 покрыт тестом на эталонной строке
-
-**Verification:** `npm test`; скриншот с перекрытием и объездом
-
-**Dependencies:** Task 5
-
-**Files:** `web/src/features/roadmap/{RouteChecker.tsx,polyline.ts,polyline.test.ts}`, `web/src/strings.ts`
-
-**Scope:** M
+**Files:** `web/src/features/shift/{VenueShiftDialog.tsx,DriversAbsence.tsx}`, тесты
 
 ---
 
 ## Checkpoint C (финал)
-- [x] 7 из 8 критериев успеха SPEC-routing проверены
-- [x] Критерий 2 — сравнение с 2GIS: MEGA → Dostyk Plaza 12,6 мин против 13 (после исправления ночных скоростей)
-- [x] Все проверки backend и web зелёные
-- [x] README: как поднять и обновить карту; `plan.md` — отклонения; схема проекта обновлена
-- [x] Коммиты по задачам, push в `main`; итоговый отчёт
+- [ ] 8 критериев успеха SPEC-night-orders; все проверки зелёные
+- [ ] README / схема проекта / plan.md (отклонения); коммиты по задачам, push; отчёт
