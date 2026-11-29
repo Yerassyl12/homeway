@@ -15,7 +15,7 @@ export default function VenueLayout() {
         }}
       >
         <Tabs.Screen name="staff" options={{ title: t.tabs.staff }} />
-        <Tabs.Screen name="night" options={{ title: t.tabs.night }} />
+        <Tabs.Screen name="shift" options={{ title: t.tabs.night }} />
         <Tabs.Screen name="archive" options={{ title: t.tabs.archive }} />
         <Tabs.Screen name="profile" options={{ title: t.tabs.profile }} />
       </Tabs>
