@@ -609,3 +609,30 @@ textarea {
 .route-result p {
   margin: 0;
 }
+
+/* --- Смена --- */
+.nav-badge {
+  margin-left: 6px;
+  font-size: 11px;
+}
+
+.toasts {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 50;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff8c5;
+  border: 1px solid #d4a72c;
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+}

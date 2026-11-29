@@ -23,9 +23,9 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
   - `can_add(now, role)`.
 
 **Acceptance:**
-- [ ] `00:30` смены 28-го = 29-е 00:30 Алматы; `17:00` и `09:00` → ошибка `exit_time_outside_shift`
-- [ ] Границы 17:59 / 18:00 / 20:59 / 21:00 — тесты; админ компании — без сроков
-- [ ] upgrade / downgrade / check миграции
+- [x] `00:30` смены 28-го = 29-е 00:30 Алматы; `17:00` и `09:00` → ошибка `exit_time_outside_shift`
+- [x] Границы 17:59 / 18:00 / 20:59 / 21:00 — тесты; админ компании — без сроков
+- [x] upgrade / downgrade / check миграции
 
 **Files:** `backend/alembic/versions/0005_shifts.py`, `backend/app/shifts/{models,rules}.py`, `backend/app/core/config.py`, `backend/app/models.py`, `backend/tests/shifts/test_rules.py`
 
@@ -41,9 +41,9 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
   - после 21:00 — только админ компании.
 
 **Acceptance:**
-- [ ] Ответ до 18:00 — вовремя, 18:30 — поздно, 21:30 у админа заведения → `409 deadline_passed`
-- [ ] Чужое заведение → 404; водитель → 403; журнал `shift.answered`
-- [ ] `expected_people` 1–200, при `needed=false` обнуляется
+- [x] Ответ до 18:00 — вовремя, 18:30 — поздно, 21:30 у админа заведения → `409 deadline_passed`
+- [x] Чужое заведение → 404; водитель → 403; журнал `shift.answered`
+- [x] `expected_people` 1–200, при `needed=false` обнуляется
 
 **Files:** `backend/app/shifts/{schemas,service,router}.py`, `backend/app/main.py`, `backend/tests/shifts/test_answer.py`
 
@@ -63,9 +63,9 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
 - Журнал `shift.item_added|updated|cancelled`, координаты округлены.
 
 **Acceptance:**
-- [ ] После 21:00 админ заведения: добавить → 409, поменять время / снять → можно
-- [ ] Повтор человека → 409; чужой сотрудник → 404; убранный сотрудник → 422
-- [ ] Разовый адрес не меняет карточку сотрудника
+- [x] После 21:00 админ заведения: добавить → 409, поменять время / снять → можно
+- [x] Повтор человека → 409; чужой сотрудник → 404; убранный сотрудник → 422
+- [x] Разовый адрес не меняет карточку сотрудника
 
 **Files:** `backend/app/shifts/{schemas,service,router}.py`, `backend/tests/shifts/{test_items,test_isolation}.py`
 
@@ -82,16 +82,16 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
   - водители без отметки «не работает», у которых заполнены дом и машина.
 
 **Acceptance:**
-- [ ] Сводка показывает «не ответили» для заведений без ответа
-- [ ] Водитель с отметкой не попадает в `/input`; снятые люди не попадают
-- [ ] Только админ компании (403 остальным)
+- [x] Сводка показывает «не ответили» для заведений без ответа
+- [x] Водитель с отметкой не попадает в `/input`; снятые люди не попадают
+- [x] Только админ компании (403 остальным)
 
 **Files:** `backend/app/shifts/{service,router,schemas}.py`, `backend/tests/shifts/test_company.py`
 
 ---
 
 ## Checkpoint A
-- [ ] Все тесты, покрытие `app/shifts` ≥ 90%, ruff, mypy; curl-сценарий «18:00 / 21:00» с подменой времени
+- [x] Все тесты, покрытие `app/shifts` ≥ 90%, ruff, mypy; curl-сценарий «18:00 / 21:00» с подменой времени
 
 ---
 
@@ -106,8 +106,8 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
 - После 18:00 — пометка «поздний ответ».
 
 **Acceptance:**
-- [ ] 9 человек → «≈ 3 машины»; ответ сохраняется и виден после перезапуска
-- [ ] После 21:00 блок только для чтения с подсказкой «Позвоните администратору HomeWay»
+- [x] 9 человек → «≈ 3 машины»; ответ сохраняется и виден после перезапуска
+- [x] После 21:00 блок только для чтения с подсказкой «Позвоните администратору HomeWay»
 
 **Files:** `mobile/src/app/venue/{_layout,shift}.tsx`, `mobile/src/features/shift/{api.ts,AnswerCard.tsx,cars.ts}`, `mobile/src/__tests__/shift.test.ts`, `mobile/src/strings.ts`
 
@@ -122,22 +122,22 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
 - После 21:00: только отмеченные, без добавления.
 
 **Acceptance:**
-- [ ] Отметить 9 человек с двумя разными временами — быстро (проверка в эмуляторе)
-- [ ] Снять галочку / поменять время после 21:00 работает, добавить — нет
-- [ ] Разовый адрес виден значком у человека
+- [x] Отметить 9 человек с двумя разными временами — быстро (проверка в эмуляторе)
+- [x] Снять галочку / поменять время после 21:00 работает, добавить — нет
+- [x] Разовый адрес виден значком у человека
 
 **Files:** `mobile/src/features/shift/{StaffList.tsx,TimeSheet.tsx,lastTime.ts}`, `mobile/src/app/venue/shift.tsx`, тесты
 
 ---
 
 ## Checkpoint B
-- [ ] Эмулятор Android: весь сценарий админа заведения; lint, typecheck, тесты
+- [x] Эмулятор Android: весь сценарий админа заведения; lint, typecheck, тесты
 
 ---
 
 ## Phase 3: Веб-панель
 
-### - [ ] Task 7: Раздел «Смена» — сводка и поздние ответы
+### - [x] Task 7: Раздел «Смена» — сводка и поздние ответы
 
 **Description:**
 - Дата (по умолчанию сегодня).
@@ -150,7 +150,7 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
 
 ---
 
-### - [ ] Task 8: Заявка заведения и водители
+### - [x] Task 8: Заявка заведения и водители
 
 **Description:**
 - Карточка заведения на смену:
@@ -163,5 +163,5 @@ mobile `npm test && npx expo lint && npx tsc --noEmit`.
 ---
 
 ## Checkpoint C (финал)
-- [ ] 8 критериев успеха SPEC-night-orders; все проверки зелёные
-- [ ] README / схема проекта / plan.md (отклонения); коммиты по задачам, push; отчёт
+- [x] 8 критериев успеха SPEC-night-orders; все проверки зелёные
+- [x] README / схема проекта / plan.md (отклонения); коммиты по задачам, push; отчёт

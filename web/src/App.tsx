@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { prettyPhone } from './lib/phone'
 import { t } from './strings'
@@ -8,6 +9,8 @@ import { LoginPage } from './features/auth/LoginPage'
 import { DriversPage } from './features/drivers/DriversPage'
 import { EmployeesPage } from './features/employees/EmployeesPage'
 import { RoadMapPage } from './features/roadmap/RoadMapPage'
+import { LateAnswersNotifier } from './features/shift/LateAnswersNotifier'
+import { ShiftPage } from './features/shift/ShiftPage'
 import { UsersPage } from './features/users/UsersPage'
 import { VenuesPage } from './features/venues/VenuesPage'
 
@@ -28,6 +31,7 @@ function WrongPlatform() {
 
 function Layout() {
   const { user, logout } = useAuth()
+  const [late, setLate] = useState(0)
   return (
     <div className="layout">
       <aside className="sidebar">
@@ -36,6 +40,10 @@ function Layout() {
           <span className="brand-sub">{t.appSubtitle}</span>
         </div>
         <nav>
+          <NavLink to="/shift">
+            {t.nav.shift}
+            {late > 0 && <span className="badge badge-warn nav-badge">{t.shift.lateBadge(late)}</span>}
+          </NavLink>
           <NavLink to="/venues">{t.nav.venues}</NavLink>
           <NavLink to="/employees">{t.nav.employees}</NavLink>
           <NavLink to="/drivers">{t.nav.drivers}</NavLink>
@@ -51,15 +59,17 @@ function Layout() {
           </button>
         </div>
       </aside>
+      <LateAnswersNotifier onCount={setLate} />
       <main className="content">
         <Routes>
+          <Route path="/shift" element={<ShiftPage />} />
           <Route path="/venues" element={<VenuesPage />} />
           <Route path="/employees" element={<EmployeesPage />} />
           <Route path="/drivers" element={<DriversPage />} />
           <Route path="/roadmap" element={<RoadMapPage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/audit" element={<AuditPage />} />
-          <Route path="*" element={<Navigate to="/venues" replace />} />
+          <Route path="*" element={<Navigate to="/shift" replace />} />
         </Routes>
       </main>
     </div>

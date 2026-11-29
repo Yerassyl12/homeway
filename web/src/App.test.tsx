@@ -86,20 +86,24 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Смена пароля' })).toBeInTheDocument()
   })
 
-  it('restores an admin session from cookie and opens the venues page with all sections', async () => {
+  it('restores an admin session from cookie and opens the shift page with all sections', async () => {
     fetchMock.mockImplementation((url: string) =>
       Promise.resolve(
         url.includes('/auth/refresh')
           ? json(200, { access_token: 'a', expires_in: 900, must_change_password: false, user: user('company_admin') })
-          : json(200, { items: [], total: 0 }),
+          : url.includes('/late')
+            ? json(200, [])
+            : url.includes('/shifts/')
+              ? json(200, { shift_date: '2026-11-28', answer_deadline: '', list_deadline: '', venues: [] })
+              : json(200, { items: [], total: 0 }),
       ),
     )
 
     renderApp()
 
-    expect(await screen.findByRole('heading', { name: 'Заведения' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Смена' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation')
-    for (const section of ['Заведения', 'Сотрудники', 'Водители', 'Пользователи', 'Журнал событий']) {
+    for (const section of ['Смена', 'Заведения', 'Сотрудники', 'Водители', 'Карта дорог', 'Пользователи', 'Журнал событий']) {
       expect(within(nav).getByRole('link', { name: section })).toBeInTheDocument()
     }
     await waitFor(() => expect(screen.getByText('Заведений нет')).toBeInTheDocument())
