@@ -1,6 +1,6 @@
 # Spec: dispatch — V1 (план рейсов)
 
-> Модуль из [CAPABILITY-MAP.md](../CAPABILITY-MAP.md). Статус: **ЧЕРНОВИК** (2026-11-29), ждёт одобрения.
+> Модуль из [CAPABILITY-MAP.md](../CAPABILITY-MAP.md). Статус: **ОДОБРЕНО** (2026-11-29).
 > Зависит от: `night-orders` (заявки смены, водители «не работает»), `routing` (время и км),
 > `directory` (заведения, водители, машины). Редактор плана с картой — модуль `plan-editor`;
 > приложение водителя — `trip-execution`; push — `notifications`.
