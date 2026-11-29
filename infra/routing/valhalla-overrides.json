@@ -13,5 +13,8 @@
       "allow_second_pass": true
     },
     "source_to_target_algorithm": "timedistancematrix"
+  },
+  "mjolnir": {
+    "default_speeds_config": ""
   }
 }

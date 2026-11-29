@@ -37,6 +37,9 @@ services:
       build_time_zones: "True"
       build_tar: "True"
       update_existing_config: "True"  # добавляет только недостающие ключи — наши лимиты остаются
+      # Таблица «типичных» скоростей OpenStreetMapSpeeds моделирует дневные пробки
+      # (пр. Аль-Фараби ≈ 27 км/ч). Развозка — ночью, поэтому скорости берём по типу дороги.
+      use_default_speeds_config: "False"
     healthcheck:
       test: ["CMD-SHELL", "curl -fs localhost:8002/status || exit 1"]
       interval: 15s

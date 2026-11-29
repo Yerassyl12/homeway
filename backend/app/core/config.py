@@ -32,8 +32,9 @@ class Settings(BaseSettings):
 
     # Сервер маршрутов Valhalla (infra/docker-compose.yml, сервис routing).
     routing_url: str = "http://localhost:8002"
-    # Поправка времени в пути (1.0 — как считает Valhalla); подстроим по GPS-трекам из архива.
-    routing_duration_factor: float = 1.0
+    # Поправка времени в пути. 1.1 — по сравнению с 2GIS ночью (MEGA → Dostyk Plaza: 2GIS 13 мин,
+    # Valhalla без дневной таблицы скоростей 11,4 мин). Уточним по GPS-трекам из архива.
+    routing_duration_factor: float = 1.1
     routing_timeout_s: float = 60.0
 
     @property
