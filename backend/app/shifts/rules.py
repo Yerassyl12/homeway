@@ -6,7 +6,7 @@
 - До 08:00 утра «сегодняшняя смена» — ещё вчерашняя (в 01:00 29-го идёт смена 28-го).
 """
 
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
@@ -41,7 +41,7 @@ def parse_hhmm(value: str) -> time:
 def at(shift_date: date, moment: time) -> datetime:
     """Момент смены в UTC: время до полудня — следующий календарный день."""
     day = shift_date + timedelta(days=1) if moment < NOON else shift_date
-    return datetime.combine(day, moment, tzinfo=ALMATY)
+    return datetime.combine(day, moment, tzinfo=ALMATY).astimezone(UTC)
 
 
 def current_shift(now: datetime) -> date:
