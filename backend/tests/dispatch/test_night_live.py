@@ -1,27 +1,35 @@
 """Полная ночь через API: настоящие дороги и база (uv run pytest -m valhalla tests/dispatch)."""
 
 import time
+import uuid
 from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.directory.models import DriverProfile, Employee, Vehicle, Venue
+from app.dispatch.models import Plan
 from app.identity.models import Role, User
 from app.routing.cache import clear
 from app.routing.deps import get_routing
 from app.routing.valhalla import ValhallaProvider
 from app.shifts import rules
 from app.shifts.models import NightRequest, NightRequestItem
+from app.trips.models import PlanAck
 from tests.conftest import FakeClock, LoginAs
 from tests.dispatch.conftest import API, DATE, almaty
 from tests.dispatch.test_builder import city
 
 S = f"{API}/shifts/{DATE}"
+
+
+def drivers_in_plan(plan: dict[str, Any]) -> list[uuid.UUID]:
+    return [uuid.UUID(d["driver_id"]) for d in plan["drivers"] if d["trips"]]
 
 
 @pytest.mark.valhalla
@@ -135,6 +143,21 @@ async def test_full_night_through_the_api(
         assert done.status_code == 200, done.text
         publish_s = time.perf_counter() - started
         print(f"правка: {worst}, публикация {publish_s:.1f} с, изменений {draft['changes']}")
+
+        # Живая смена: все водители видели прежний план, часть уже в пути.
+        old = await db.scalar(select(Plan).where(Plan.version == 1, Plan.kind == "final"))
+        assert old is not None
+        for d in drivers_in_plan(done.json()):
+            db.add(PlanAck(shift_date=day, driver_id=d, plan_id=old.id, acked_at=clock.now))
+        await db.flush()
+        live_s = []
+        for _ in range(3):
+            started = time.perf_counter()
+            live = await client.get(f"{S}/live", headers=h)
+            live_s.append(time.perf_counter() - started)
+        assert live.status_code == 200, live.text
+        print(f"живая смена {[round(x, 2) for x in live_s]} с, рейсов {len(live.json()['runs'])}")
+        assert max(live_s[1:]) < 2
 
     trips = sum(d["trips_count"] for d in plan["drivers"])
     print(

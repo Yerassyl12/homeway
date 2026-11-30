@@ -65,7 +65,7 @@ export function RunDialog({
   ]
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={label}>
-      <div className="card modal">
+      <div className="card modal modal-wide">
         <h2>{label}</h2>
         <p>
           {r.now}: <strong>{r.step[run.step ?? 'planned']}</strong>{' '}

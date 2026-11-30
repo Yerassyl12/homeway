@@ -24,8 +24,8 @@ import { RunDialog } from '../trips/RunDialog'
 const BADGE = {
   heading: 'badge-warn',
   waiting: 'badge-warn',
-  driving: 'badge-ok',
-  done: 'badge-off',
+  driving: 'badge-warn',
+  done: 'badge-ok',
   cancelled: 'badge-off',
 }
 
