@@ -3,7 +3,7 @@
 Source spec: [docs/specs/SPEC-plan-editor.md](../docs/specs/SPEC-plan-editor.md)
 Задачи: [todo.md](todo.md) · Прошлые модули: [archive/](archive/) · Отложено: [deferred/](deferred/)
 
-> Статус: **ждёт одобрения**.
+> Статус: **ОДОБРЕН, в работе** (2026-11-30).
 
 ## Решения
 
