@@ -11,6 +11,7 @@ from app.core.errors import register_error_handlers
 from app.directory.drivers_router import router as drivers_router
 from app.directory.employees_router import router as employees_router
 from app.directory.venues_router import router as venues_router
+from app.dispatch.router import router as dispatch_router
 from app.geo.router import router as geo_router
 from app.identity.router import router as auth_router
 from app.identity.users_router import router as users_router
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
     app.include_router(drivers_router, prefix=API_PREFIX)
     app.include_router(routing_router, prefix=API_PREFIX)
     app.include_router(shifts_router, prefix=API_PREFIX)
+    app.include_router(dispatch_router, prefix=API_PREFIX)
     return app
 
 

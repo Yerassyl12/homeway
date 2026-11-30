@@ -196,6 +196,7 @@ async def shift_input(db: AsyncSession, shift_date: date) -> ShiftInputOut:
         .where(
             NightRequest.shift_date == shift_date,
             NightRequestItem.cancelled_at.is_(None),
+            NightRequest.needed.is_not(False),
             Venue.is_active.is_(True),
         )
         .order_by(Venue.name, NightRequestItem.exit_at)

@@ -10,6 +10,14 @@ from app.directory.models import (
     Venue,
     VenueAdmin,
 )
+from app.dispatch.models import (
+    DriverAssignment,
+    Plan,
+    PlanDriverCount,
+    PlanTrip,
+    PlanTripStop,
+    ShiftDriverTarget,
+)
 from app.identity.models import LoginAttempt, RefreshToken, User
 from app.routing.closures_models import RoadClosure
 from app.shifts.models import DriverShiftAbsence, NightRequest, NightRequestItem
@@ -17,6 +25,7 @@ from app.shifts.models import DriverShiftAbsence, NightRequest, NightRequestItem
 __all__ = [
     "AuditEvent",
     "Base",
+    "DriverAssignment",
     "DriverPreferredVenue",
     "DriverProfile",
     "DriverShiftAbsence",
@@ -24,8 +33,13 @@ __all__ = [
     "LoginAttempt",
     "NightRequest",
     "NightRequestItem",
+    "Plan",
+    "PlanDriverCount",
+    "PlanTrip",
+    "PlanTripStop",
     "RefreshToken",
     "RoadClosure",
+    "ShiftDriverTarget",
     "User",
     "Vehicle",
     "Venue",
