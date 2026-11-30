@@ -159,7 +159,11 @@ export function DriverScreen() {
       return (
         <>
           <Text style={styles.timer} accessibilityRole="timer">
-            {left ? s.waitLeft(left) : s.waitOver}
+            {now < new Date(x.meeting_at).getTime()
+              ? s.waitStarts(hhmm(x.meeting_at))
+              : left
+                ? s.waitLeft(left)
+                : s.waitOver}
           </Text>
           {!w.canDepart && !w.canNobody && <Hint>{came.length ? s.notAllYet : s.markWhoCame}</Hint>}
           {w.canNobody ? (
@@ -289,7 +293,7 @@ export function DriverScreen() {
           <View style={styles.grow}>
             <Text style={styles.name}>{s.rowTitle(hhmm(x.meeting_at), x.venue_name)}</Text>
             <Text style={styles.small}>
-              {s.people(x.stops.length)} · {s.step[x.step ?? 'planned']}
+              {s.people(x.stops.length)} · {x.step ? s.step[x.step] : s.planned}
               {x.by_admin ? ` · ${s.byAdmin}` : ''}
             </Text>
           </View>

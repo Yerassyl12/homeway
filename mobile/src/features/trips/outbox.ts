@@ -3,7 +3,7 @@
  * только когда сервер на него ответил. Отправка — по одной за раз и строго по порядку.
  */
 import { ApiError } from '../../api/client'
-import { afterAnswer, nextBatch, undoable, UNDO_MS, type Answer } from './logic'
+import { afterAnswer, nextBatch, undoable, undoMs, type Answer } from './logic'
 import type { Kind, Press } from './types'
 
 export interface OutboxDeps {
@@ -55,8 +55,6 @@ export class Outbox {
   ): Promise<void> {
     await this.ready
     const now = this.deps.now()
-    // «Не могу продолжать» — срочно: без 10 секунд на раздумье.
-    const wait = kind === 'stop' ? 0 : UNDO_MS
     await this.set([
       ...this.queue,
       {
@@ -64,7 +62,7 @@ export class Outbox {
         run_id,
         kind,
         at: new Date(now).toISOString(),
-        send_after: new Date(now + wait).toISOString(),
+        send_after: new Date(now + undoMs(kind)).toISOString(),
         came: extra.came ?? [],
         reason: extra.reason ?? null,
         photo: extra.photo ?? null,

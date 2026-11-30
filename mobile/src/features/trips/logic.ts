@@ -1,7 +1,8 @@
 /** Чистая логика экрана водителя: что показать и что отправить. Без React и сети. */
 import type { Kind, Press, Shift, Step, Trip } from './types'
 
-export const UNDO_MS = 10_000
+/** Сколько нажатие можно отменить. «Еду» открывает 2GIS — надо успеть вернуться. «Не могу» — срочно. */
+export const undoMs = (kind: Kind) => (kind === 'stop' ? 0 : kind === 'head' ? 30_000 : 10_000)
 
 const TARGET: Record<Exclude<Kind, 'stop'>, Step> = {
   head: 'heading',

@@ -165,7 +165,7 @@ describe('outbox', () => {
     expect(b.queue).toEqual([])
     expect(removed).toEqual(['file'])
     await b.press('t1', 'head')
-    now += 10_000
+    now += 30_000
     await b.undo() // поздно
     await flush(b)
     expect(got).toEqual(['e2'])
@@ -183,7 +183,7 @@ describe('outbox', () => {
     const b = new Outbox(deps())
     await b.press('t1', 'arrive', { photo: 'file' })
     await b.press('t2', 'head')
-    now += 10_000
+    now += 30_000
     await flush(b)
     expect(refused).toEqual(['Этот рейс передан другому водителю'])
     expect(removed).toEqual(['file'])
@@ -194,7 +194,7 @@ describe('outbox', () => {
     const b = new Outbox(deps())
     await b.press('t1', 'arrive', { photo: 'file' })
     await b.press('t1', 'depart')
-    now += 10_000
+    now += 30_000
     photoError = new ApiError(500, 'x', 'сбой')
     await flush(b)
     expect(b.queue).toHaveLength(2)
@@ -209,7 +209,7 @@ describe('outbox', () => {
     const b = new Outbox(deps())
     await b.press('t1', 'head')
     await b.press('t1', 'finish')
-    now += 10_000
+    now += 30_000
     batchError = new ApiError(422, 'validation_error', 'плохо')
     await flush(b)
     expect(got).toEqual(['e2'])
@@ -218,7 +218,7 @@ describe('outbox', () => {
   it('parallel flushes send once', async () => {
     const b = new Outbox(deps())
     await b.press('t1', 'head')
-    now += 10_000
+    now += 30_000
     await Promise.all([flush(b), flush(b), flush(b)])
     expect(got).toEqual(['e1'])
   })
@@ -227,7 +227,7 @@ describe('outbox', () => {
     const d = deps()
     const b = new Outbox(d)
     await b.press('t1', 'head')
-    now += 10_000
+    now += 30_000
     const send = d.send
     d.send = async (e, at) => { await b.press('t1', 'finish'); d.send = send; return send(e, at) }
     await flush(b)
