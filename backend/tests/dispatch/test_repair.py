@@ -6,11 +6,11 @@ import pytest
 from app.dispatch.engine.assign import fits, greedy, may_drive
 from app.dispatch.engine.grouping import build_groups
 from app.dispatch.engine.model import Driver, Person, Rules, Trip
-from app.dispatch.engine.ordering import make_trip
+from app.dispatch.engine.ordering import cycle, make_trip
 from app.dispatch.engine.repair import Option, Repair
 from tests.dispatch.world import MIN, World, night, person
 
-END, R = 11 * 3600, Rules()
+R = Rules()
 
 
 def check(r: Repair, o: Option) -> None:
@@ -24,11 +24,12 @@ def check(r: Repair, o: Option) -> None:
             if r.started(t):
                 assert old[t.key][0] == d, "начавшийся рейс сменил водителя"
                 continue
-            assert may_drive(r.drivers[d], t, END)
+            assert may_drive(r.drivers[d], t)
             exits = [r.people[k].exit_s for k in t.people]
             assert max(exits) - min(exits) <= R.window_s
             assert t.arrive_s == min(exits) - R.arrive_before_s
             assert {r.people[k].venue for k in t.people} == {t.venue}
+            assert len(t.people) == 1 or cycle(t, r.travel) <= R.cycle_s
         for a, b in pairwise(route):
             if not r.started(b):
                 assert fits(a, b, r.travel, R)
@@ -140,7 +141,7 @@ def test_random_changes_keep_every_hard_rule(seed: int) -> None:
     for i in range(3):
         everyone.append(person(w, f"late{i}", "v0", rnd.uniform(-9, 9), 3, rnd.choice([330, 400])))
     t = w.travel()
-    base = greedy(build_groups(everyone[:-3], t).trips, drivers, t, R, END)
+    base = greedy(build_groups(everyone[:-3], t).trips, drivers, t, R)
     people = {p.key: p for p in everyone}
     for p in rnd.sample(everyone[:-3], 6):
         del people[p.key]

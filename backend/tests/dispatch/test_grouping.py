@@ -5,7 +5,7 @@ import pytest
 
 from app.dispatch.engine.grouping import build_groups
 from app.dispatch.engine.model import Person, Rules, Travel
-from app.dispatch.engine.ordering import best_order, make_trip
+from app.dispatch.engine.ordering import best_order, cycle, make_trip
 from tests.dispatch.world import MIN, World, night, person
 
 
@@ -49,7 +49,9 @@ def test_invariants_on_random_nights(seed: int) -> None:
     g = build_groups(people, w.travel())
 
     assert sorted(str(k) for t in g.trips for k in t.people) == sorted(str(p.key) for p in people)
+    travel = w.travel()
     for trip in g.trips:
+        assert len(trip.people) == 1 or cycle(trip, travel) <= 3600
         members = [by_key[k] for k in trip.people]
         assert {m.venue for m in members} == {trip.venue}
         assert len(members) <= 4
@@ -101,3 +103,22 @@ def test_unreachable_home_is_reported_not_lost() -> None:
 
     assert g.unreachable == ["gone"] and [t.people for t in g.trips] == [("a",)]
     assert best_order("v", ["a"], Travel()) is None
+
+
+@pytest.mark.parametrize(("distance", "cars"), [(16, 1), (17, 2)])
+def test_one_hour_from_pickup_to_next_pickup(distance: int, cars: int) -> None:
+    w = World()
+    w.add("v", 0, 0)
+    people = [person(w, "a", "v", distance, 0), person(w, "b", "v", distance + 1, 0)]
+    t = w.travel()
+    # 5 до выхода + 14 ждём второго + 5 посадка + (d+1) + 2 высадки + (d+1) обратно = 2d + 28 ≤ 60.
+    people[1] = Person("b", "v", 300 * MIN + 14 * MIN)
+    assert len(build_groups(people, t).trips) == cars
+
+
+def test_lonely_far_address_is_still_driven() -> None:
+    w = World()
+    w.add("v", 0, 0)
+    far = person(w, "far", "v", 50, 0)
+    (trip,) = build_groups([far], w.travel()).trips
+    assert cycle(trip, w.travel()) > 3600

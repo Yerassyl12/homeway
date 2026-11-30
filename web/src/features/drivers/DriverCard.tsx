@@ -179,17 +179,16 @@ export function DriverCard({
           {pin.on && (
             <label className="field">
               <span>{t.drivers.dailyTrips}</span>
-              <select
+              <input
+                type="number"
+                min={1}
+                max={99}
+                placeholder={t.drivers.anyTrips}
                 value={pin.trips}
-                onChange={(e) => setPinEdit({ ...pin, trips: e.target.value })}
-              >
-                <option value="">{t.drivers.anyTrips}</option>
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
+                onChange={(e) =>
+                  setPinEdit({ ...pin, trips: e.target.value.replace(/\D/g, '').slice(0, 2) })
+                }
+              />
             </label>
           )}
           {pinEmpty && <p className="warn">{t.drivers.pinEmpty}</p>}

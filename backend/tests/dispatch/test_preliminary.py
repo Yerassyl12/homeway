@@ -26,8 +26,9 @@ def test_narrow_pin_is_served_before_wide_one() -> None:
     assert p.venues["narrow"] == {"A": 1} and p.venues["wide"] == {"B": 1}
 
 
-def test_shortage_of_drivers_and_of_work() -> None:
-    p = preliminary({"A": 40}, names(1), Travel())
+def test_no_cap_unless_admin_set_it_and_shortage_of_work() -> None:
+    assert preliminary({"A": 40}, names(1), Travel()).trips("d0") == 10
+    p = preliminary({"A": 40}, [Driver("d0", 4, fixed_trips=5)], Travel())
     assert p.trips("d0") == 5 and p.uncovered == {"A": 5}
     assert p.warnings == ["Заведение A: не хватает водителей на 5 рейс(ов)"]
     p = preliminary({"A": 4}, [*names(2), Driver("x", 4, fixed_trips=3)], Travel())
@@ -39,4 +40,6 @@ def test_nearest_venue_to_home_is_preferred() -> None:
     t = Travel()
     t.put("d0", "A", 1200, 9000)
     t.put("d0", "B", 300, 2000)
-    assert preliminary({"A": 4, "B": 8}, names(1), t, max_trips=2).venues["d0"] == {"B": 2}
+    assert preliminary({"A": 4, "B": 8}, [Driver("d0", 4, fixed_trips=1)], t).venues["d0"] == {
+        "B": 1
+    }

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.geo.schemas import Point
 
-Trips = Annotated[int, Field(ge=1, le=10)]
+Trips = Annotated[int, Field(ge=1, le=99)]  # предел ставит админ, 99 — защита от опечатки
 
 
 class Input(BaseModel):
@@ -14,7 +14,7 @@ class Input(BaseModel):
 
 
 class AssignmentIn(Input):
-    venue_ids: list[uuid.UUID] = Field(max_length=20)
+    venue_ids: list[uuid.UUID] = Field(max_length=200)
     daily_trips: Trips | None = None
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
 

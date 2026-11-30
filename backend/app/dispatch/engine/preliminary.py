@@ -27,9 +27,8 @@ def preliminary(
     travel: Travel,
     *,
     seats: int = 4,
-    max_trips: int = 5,
 ) -> Preliminary:
-    """max_trips — больше рейсов за смену водителю без закрепления не обещаем."""
+    """Число рейсов водителя ограничивает только админ компании (закреплением), не система."""
     left: Counter[Key] = Counter({v: ceil(n / seats) for v, n in expected.items() if n > 0})
     plan = Preliminary({d.key: Counter() for d in drivers})
 
@@ -59,7 +58,7 @@ def preliminary(
     while queue:
         n, width, name = heapq.heappop(queue)
         options = near(free[name])
-        if n < max_trips and options:
+        if options:
             take(free[name], options[0])
             heapq.heappush(queue, (n + 1, width, name))
 

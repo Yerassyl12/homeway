@@ -28,6 +28,11 @@ def best_order(
     return None if best is None else (best[2], best[0], best[1])
 
 
+def cycle(trip: Trip, travel: Travel) -> int:
+    """Час водителя: от прибытия на точку сбора до прибытия на следующую."""
+    return trip.end_s - trip.arrive_s + travel.to_next(trip.last)
+
+
 def make_trip(
     key: str, venue: Key, people: list[Person], travel: Travel, rules: Rules
 ) -> Trip | None:

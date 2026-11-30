@@ -2,6 +2,7 @@
 
 import random
 import time
+from itertools import pairwise
 from typing import Any
 
 import httpx
@@ -9,13 +10,12 @@ import pytest
 
 from app.core.config import get_settings
 from app.dispatch.builder import FinalPlan, build_final
-from app.dispatch.engine.assign import empty_drive, greedy, violations
+from app.dispatch.engine.assign import empty_drive, greedy, shortage, violations
 from app.dispatch.engine.model import Driver, Person, Rules
+from app.dispatch.engine.ordering import cycle
 from app.geo.schemas import Point
 from app.routing.fake import FakeProvider
 from app.routing.valhalla import ValhallaProvider
-
-END = 11 * 3600
 
 
 def city(
@@ -43,17 +43,23 @@ def city(
 
 def report(plan: FinalPlan, drivers: list[Driver], seconds: float) -> None:
     trips, a = plan.grouping.trips, plan.assignment
-    assert violations(a, drivers, plan.travel, Rules(), END) == []
-    base = greedy(trips, drivers, plan.travel, Rules(), END)
+    assert violations(a, drivers, plan.travel, Rules()) == []
+    base = greedy(trips, drivers, plan.travel, Rules())
 
     def km(x: Any) -> float:
         return sum(empty_drive(d, x.routes[d.key], plan.travel)[1] for d in drivers) / 1000
 
+    rules = Rules()
+    far = [t for t in trips if cycle(t, plan.travel) > rules.cycle_s]
+    assert all(len(t.people) == 1 for t in far)  # дольше часа — только одиночные дальние адреса
+    pairs = [p for r in a.routes.values() for p in pairwise(r)]
+    tight = sum(shortage(x, y, plan.travel, rules) > 0 for x, y in pairs)
     used = sum(bool(r) for r in a.routes.values())
     print(
         f"\n{len(drivers)} водителей: {seconds:.0f} с, рейсов {len(trips)}, заняты {used}, "
         f"без водителя {len(a.uncovered)} (простое {len(base.uncovered)}), "
         f"пустых км {km(a):.0f} (простое {km(base):.0f}), "
+        f"дольше часа {len(far)}, впритык {tight} из {len(pairs)} пар, "
         f"нет дороги {len(plan.grouping.unreachable)}"
     )
 

@@ -7,10 +7,10 @@
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
 
-from app.dispatch.engine.assign import fits, may_drive
+from app.dispatch.engine.assign import fits, may_drive, shortage
 from app.dispatch.engine.grouping import build_groups
 from app.dispatch.engine.model import Driver, Key, Person, Rules, Travel, Trip
-from app.dispatch.engine.ordering import make_trip
+from app.dispatch.engine.ordering import cycle, make_trip
 
 Routes = dict[Key, list[Trip]]
 
@@ -33,7 +33,6 @@ class Repair:
     now_s: int
     travel: Travel
     rules: Rules = field(default_factory=Rules)
-    shift_end_s: int = 11 * 3600
     # Водитель → заведение, где его рейс отменился: «никто не вышел», он свободен прямо сейчас.
     released: dict[Key, Key] = field(default_factory=dict)
     # У кого поменялись время или адрес. None — неизвестно, пересчитать все рейсы.
@@ -47,15 +46,14 @@ class Repair:
         if driver not in self.released:
             return route
         venue = self.released[driver]
-        # Освободился сейчас — запас между рейсами ему не нужен.
-        here = Trip("", venue, (venue,), 0, self.now_s - 1, (self.now_s - self.rules.buffer_s,), 0)
+        here = Trip("", venue, (venue,), 0, self.now_s - 1, (self.now_s,), 0)
         return sorted([*route, here], key=lambda t: t.arrive_s)
 
     def allowed(self, driver: Key, route: list[Trip]) -> bool:
         d = self.drivers[driver]
         if d.fixed_trips is not None and len(route) > d.fixed_trips:
             return False
-        return all(may_drive(d, t, self.shift_end_s) for t in route if not self.started(t)) and all(
+        return all(may_drive(d, t) for t in route if not self.started(t)) and all(
             fits(a, b, self.travel, self.rules)
             for a, b in pairwise(self.chain(driver, route))
             if not self.started(b)
@@ -70,7 +68,8 @@ class Repair:
         before = [t for t in route if t.arrive_s < trip.arrive_s]
         if not before:
             return 0
-        return (self.travel.get(before[-1].last, trip.venue) or (10**6, 0))[0]
+        drive = (self.travel.get(before[-1].last, trip.venue) or (10**6, 0))[0]
+        return drive + 2 * shortage(before[-1], trip, self.travel, self.rules)
 
     # --- Шаг 1: рейсы по новому списку людей ---------------------------------------------
 
@@ -92,7 +91,15 @@ class Repair:
             max(p.exit_s for p in same) - min(p.exit_s for p in same) > self.rules.window_s
         ):
             same.remove(max(same, key=lambda p: abs(p.exit_s - t.ready_s)))
-        return make_trip(t.key, t.venue, same, self.travel, self.rules) if same else None
+        new = make_trip(t.key, t.venue, same, self.travel, self.rules) if same else None
+        while new is not None and len(same) > 1 and cycle(new, self.travel) > self.rules.cycle_s:
+            # Не укладываемся в час — высаживаем из группы изменившегося, иначе самого дальнего.
+            last = new.last
+            changed = self.touched or set()
+            same.sort(key=lambda p, z=last: (p.key in changed, p.key == z))  # type: ignore[misc]
+            same.pop()
+            new = make_trip(t.key, t.venue, same, self.travel, self.rules)
+        return new
 
     def minimal(self) -> Option:
         routes: Routes = {k: [] for k in self.drivers}
@@ -156,7 +163,7 @@ class Repair:
                     if max(exits) - min(exits) > self.rules.window_s:
                         continue
                     new = make_trip(t.key, t.venue, members, self.travel, self.rules)
-                    if new is None or new.drop_s[-1] - new.ready_s > self.rules.max_drive_s:
+                    if new is None or cycle(new, self.travel) > self.rules.cycle_s:
                         continue
                     trial = [*route[:i], new, *route[i + 1 :]]
                     if driver is None or self.allowed(driver, trial):

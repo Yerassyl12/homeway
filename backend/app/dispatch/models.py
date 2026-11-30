@@ -28,7 +28,7 @@ class DriverAssignment(Base):
 
     __tablename__ = "driver_assignments"
     __table_args__ = (
-        CheckConstraint("daily_trips IS NULL OR daily_trips BETWEEN 1 AND 10", name="trips_range"),
+        CheckConstraint("daily_trips IS NULL OR daily_trips >= 1", name="trips_range"),
     )
 
     driver_id: Mapped[uuid.UUID] = mapped_column(
@@ -45,7 +45,7 @@ class ShiftDriverTarget(Base):
     """Число рейсов водителя на одну смену (важнее постоянного закрепления)."""
 
     __tablename__ = "shift_driver_targets"
-    __table_args__ = (CheckConstraint("trips BETWEEN 1 AND 10", name="trips_range"),)
+    __table_args__ = (CheckConstraint("trips >= 1", name="trips_range"),)
 
     shift_date: Mapped[date] = mapped_column(Date, primary_key=True)
     driver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)

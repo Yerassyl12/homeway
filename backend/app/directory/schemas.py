@@ -126,7 +126,7 @@ class DriverProfileIn(Input):
     home: Location | None = None
     home_note: Note | None = None
     notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
-    preferred_venue_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    preferred_venue_ids: list[uuid.UUID] = Field(default_factory=list, max_length=200)
 
 
 class VehicleIn(Input):

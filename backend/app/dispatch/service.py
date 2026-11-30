@@ -6,6 +6,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from itertools import pairwise
 from typing import Any
 
 from fastapi import status
@@ -18,7 +19,9 @@ from app.core.config import get_settings
 from app.core.errors import DomainError
 from app.directory.models import DriverPreferredVenue, DriverProfile, Employee, Venue
 from app.dispatch.builder import FinalPlan, build_final, load
-from app.dispatch.engine.model import Driver, Key, Person, Travel, Trip
+from app.dispatch.engine.assign import shortage
+from app.dispatch.engine.model import Driver, Key, Person, Rules, Travel, Trip
+from app.dispatch.engine.ordering import cycle
 from app.dispatch.engine.preliminary import preliminary
 from app.dispatch.models import (
     DriverAssignment,
@@ -45,7 +48,6 @@ from app.shifts import company_service, rules
 from app.shifts.models import NightRequest, NightRequestItem
 from app.shifts.schemas import ShiftInputOut
 
-SHIFT_END = "05:00"
 PRELIMINARY, FINAL = "preliminary", "final"
 
 
@@ -372,18 +374,17 @@ async def build_final_plan(
             item_names[str(p.item_id)] = f"{p.full_name} ({v.venue_name})"
             exit_s = int((p.exit_at - start).total_seconds())
             people.append(Person(p.item_id, v.venue_id, exit_s))
-    end = rules.at(shift_date, rules.parse_hhmm(SHIFT_END))
     built = await build_final(
         routing,
         points,
         people,
         world.drivers,
-        shift_end_s=int((end - start).total_seconds()),
         time_limit_s=get_settings().dispatch_solver_seconds,
     )
     plan = await new_plan(db, shift_date, FINAL, "draft", world.fingerprint)
     plan.warnings = [
         *readable(built.assignment.warnings, world.names),
+        *_hour_warnings(built, world.names),
         *(
             f"{item_names[str(k)]}: до адреса нет дороги — поправьте точку на карте"
             for k in built.grouping.unreachable
@@ -400,6 +401,23 @@ async def build_final_plan(
     await log(db, actor, "plan.final_built", "plan", plan.id, payload, ip)
     await db.commit()
     return plan
+
+
+def _hour_warnings(built: FinalPlan, names: dict[str, str]) -> list[str]:
+    """Что не укладывается в «час на рейс» или идёт впритык — админ решает сам."""
+    r = Rules()
+    out = [
+        f"Рейс {t.key}: {cycle(t, built.travel) // 60} мин вместе с дорогой до следующей точки — "
+        "дольше часа, адрес далеко"
+        for t in built.grouping.trips
+        if cycle(t, built.travel) > r.cycle_s
+    ]
+    for route in built.assignment.routes.values():
+        for a, b in pairwise(route):
+            if (lack := shortage(a, b, built.travel, r)) > 0:
+                spare = (r.buffer_s - lack) // 60
+                out.append(f"Впритык: {a.key} → {b.key}, запас {spare} мин")
+    return readable(out, names)
 
 
 async def _save_trips(

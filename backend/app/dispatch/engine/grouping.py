@@ -16,14 +16,19 @@ Group = tuple[Person, ...]
 class _Venue:
     def __init__(self, venue: Key, travel: Travel, rules: Rules) -> None:
         self.venue, self.travel, self.rules = venue, travel, rules
-        self._cost: dict[frozenset[Key], int | None] = {}
+        self._found: dict[frozenset[Key], tuple[int, Key] | None] = {}
+
+    def _best(self, group: Group) -> tuple[int, Key] | None:
+        """(время в пути, последний пассажир) лучшего порядка высадки."""
+        keys = frozenset(p.key for p in group)
+        if keys not in self._found:
+            found = best_order(self.venue, [p.key for p in group], self.travel)
+            self._found[keys] = (found[1], found[0][-1]) if found else None
+        return self._found[keys]
 
     def cost(self, group: Group) -> int | None:
-        keys = frozenset(p.key for p in group)
-        if keys not in self._cost:
-            found = best_order(self.venue, [p.key for p in group], self.travel)
-            self._cost[keys] = found[1] if found else None
-        return self._cost[keys]
+        best = self._best(group)
+        return best[0] if best else None
 
     def joint(self, group: Group, cap: int) -> int | None:
         """Время совместного маршрута или None, если так ехать нельзя."""
@@ -32,8 +37,14 @@ class _Venue:
         exits = [p.exit_s for p in group]
         if max(exits) - min(exits) > self.rules.window_s:
             return None
-        cost = self.cost(group)
-        return None if cost is None or cost > self.rules.max_drive_s else cost
+        best = self._best(group)
+        if best is None:
+            return None
+        drive, last = best
+        r = self.rules
+        hour = (max(exits) - min(exits)) + r.arrive_before_s + r.boarding_s + drive
+        hour += r.drop_s * len(group) + self.travel.to_next(last)
+        return drive if hour <= r.cycle_s else None
 
     def merge(self, groups: list[Group], cap: int, *, only_saving: bool) -> list[Group]:
         while True:

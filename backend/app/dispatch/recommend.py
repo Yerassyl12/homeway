@@ -19,7 +19,6 @@ from app.dispatch.schemas import PlanOut, RecommendationOut
 from app.geo.schemas import Point
 from app.identity.models import User
 from app.routing.provider import RoutingProvider
-from app.shifts import rules as shift_rules
 from app.shifts.models import NightRequestItem
 
 FRESH = timedelta(seconds=60)
@@ -175,6 +174,7 @@ async def _build(
         names[str(k)] = user.full_name if user else ""
 
     travel = Travel()
+    travel.venues = [k for k in points if k not in people]
     targets: list[Key] = [k for k in points if k not in people]
     lasts: set[Key] = {t.last for t in saved.engine.values()}
     for k in lasts - set(points):
@@ -186,7 +186,6 @@ async def _build(
         homes = [k for k, p in people.items() if p.venue == venue]
         await load(routing, travel, points, [venue, *homes], homes)
 
-    end = shift_rules.at(plan.shift_date, shift_rules.parse_hhmm(service.SHIFT_END))
     repair = Repair(
         routes=routes,
         uncovered=uncovered,
@@ -195,7 +194,6 @@ async def _build(
         now_s=now_s,
         travel=travel,
         rules=Rules(),
-        shift_end_s=int((end - start).total_seconds()),
         released=released,
         touched=touched,
     )

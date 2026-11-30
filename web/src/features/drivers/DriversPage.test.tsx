@@ -126,10 +126,10 @@ describe('DriversPage', () => {
     const pin = screen.getByLabelText(/Закрепить водителя/)
     await waitFor(() => expect(pin).toBeEnabled())
     await userEvent.click(pin)
-    await userEvent.selectOptions(screen.getByLabelText('Рейсов в день'), '2')
+    await userEvent.type(screen.getByLabelText('Рейсов в день'), '12')
     await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
     await waitFor(() =>
-      expect(sentBody(mock, 'PUT /drivers/d1/assignment')).toEqual({ venue_ids: ['v1'], daily_trips: 2 }),
+      expect(sentBody(mock, 'PUT /drivers/d1/assignment')).toEqual({ venue_ids: ['v1'], daily_trips: 12 }),
     )
   })
 })

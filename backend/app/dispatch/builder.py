@@ -42,7 +42,6 @@ async def build_final(
     drivers: list[Driver],
     rules: Rules | None = None,
     *,
-    shift_end_s: int = 11 * 3600,
     time_limit_s: int = 20,
 ) -> FinalPlan:
     rules = rules or Rules()
@@ -50,17 +49,21 @@ async def build_final(
     homes: dict[Key, list[Key]] = defaultdict(list)
     for p in people:
         homes[p.venue].append(p.key)
-    await asyncio.gather(*(load(routing, travel, points, [v, *hs], hs) for v, hs in homes.items()))
+    venues = list(homes)
+    travel.venues = venues
+    # «Час» рейса включает дорогу до следующей точки, поэтому дома → заведения нужны до группировки.
+    await asyncio.gather(
+        load(routing, travel, points, [p.key for p in people], venues),
+        *(load(routing, travel, points, [v, *hs], hs) for v, hs in homes.items()),
+    )
 
     big = BIG_CAR_TRIPS * sum(d.seats >= rules.big_car for d in drivers)
     # Расчёты — в потоке: сервер тем временем отвечает на запросы.
     grouping = await asyncio.to_thread(build_groups, people, travel, rules, big_trips=big)
 
-    venues = list(homes)
     last = list({t.last for t in grouping.trips})
     driver_keys = [d.key for d in drivers]
     await asyncio.gather(
-        load(routing, travel, points, last, venues),
         load(routing, travel, points, driver_keys, venues),
         load(routing, travel, points, last, driver_keys),
     )
@@ -70,7 +73,6 @@ async def build_final(
         drivers,
         travel,
         rules,
-        shift_end_s=shift_end_s,
         time_limit_s=time_limit_s,
     )
     return FinalPlan(grouping, assignment, travel)

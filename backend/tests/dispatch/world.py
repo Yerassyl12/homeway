@@ -18,6 +18,7 @@ class World:
 
     def travel(self) -> Travel:
         t = Travel()
+        t.venues = [k for k in self.at if k[0] in "vAB" and "p" not in k and "_" not in k]
         for a, (ax, ay) in self.at.items():
             for b, (bx, by) in self.at.items():
                 d = math.hypot(ax - bx, ay - by)

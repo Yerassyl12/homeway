@@ -64,21 +64,20 @@ function DriversTab({ date }: { date: string }) {
               )}
             </td>
             <td>
-              <select
+              <input
+                key={d.target ?? 'none'}
+                type="number"
+                min={1}
+                max={99}
                 aria-label={`${t.plan.tripsToday}: ${d.full_name}`}
-                value={d.target ?? ''}
+                placeholder={t.plan.asAssigned}
+                defaultValue={d.target ?? ''}
                 disabled={d.absent}
-                onChange={(e) =>
-                  target.mutate({ id: d.driver_id, trips: e.target.value ? Number(e.target.value) : null })
-                }
-              >
-                <option value="">{t.plan.asAssigned}</option>
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
+                onBlur={(e) => {
+                  const trips = e.target.value ? Number(e.target.value) : null
+                  if (trips !== d.target) target.mutate({ id: d.driver_id, trips })
+                }}
+              />
             </td>
             <td className="actions">
               <button
