@@ -1,4 +1,4 @@
-import { api } from '../../api/client'
+import { api, apiBlob } from '../../api/client'
 import type { LocationSource, LocationValue, Point } from '../../api/geo'
 import type { Page } from '../venues/api'
 
@@ -59,3 +59,35 @@ export function setEmployeeActive(id: string, active: boolean) {
     method: 'POST',
   })
 }
+
+export interface ImportRow {
+  row: number
+  venue_name: string
+  full_name: string
+  phone: string
+  venue_id: string | null
+  employee: EmployeeInput | null
+  errors: string[]
+  warnings: string[]
+}
+
+export const importTemplate = () => apiBlob('/employees/import/template')
+
+export function previewImport(file: File) {
+  const form = new FormData()
+  form.append('file', file)
+  return api<{ rows: ImportRow[]; ready: number }>('/employees/import/preview', {
+    method: 'POST',
+    body: form,
+  })
+}
+
+export const importEmployees = (rows: ImportRow[]) =>
+  api<{ created: number }>('/employees/import', {
+    method: 'POST',
+    body: {
+      rows: rows
+        .filter((r) => r.employee)
+        .map((r) => ({ venue_id: r.venue_id, employee: r.employee })),
+    },
+  })

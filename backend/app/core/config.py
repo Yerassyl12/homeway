@@ -1,7 +1,7 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -48,6 +48,17 @@ class Settings(BaseSettings):
     shift_quick_times: str = (
         "22:00,22:30,23:00,23:30,00:00,00:30,01:00,01:30,02:00,02:30,03:00,03:30,04:00"
     )
+
+    @model_validator(mode="after")
+    def no_dev_secrets_in_production(self) -> Self:
+        if self.environment == "production":
+            if len(self.jwt_secret) < 32 or "change-me" in self.jwt_secret:
+                raise ValueError(
+                    "JWT_SECRET: в production нужна своя случайная строка от 32 знаков"
+                )
+            if "homeway_dev_password" in self.database_url:
+                raise ValueError("DATABASE_URL: в production нельзя учебный пароль базы")
+        return self
 
     @property
     def cookies_secure(self) -> bool:

@@ -13,6 +13,7 @@ import {
   type EmployeeFilters,
 } from './api'
 import { EmployeeDialog } from './EmployeeDialog'
+import { ImportDialog } from './ImportDialog'
 
 export function EmployeesPage() {
   const queryClient = useQueryClient()
@@ -23,6 +24,7 @@ export function EmployeesPage() {
     offset: 0,
   })
   const [editing, setEditing] = useState<Employee | 'new' | null>(null)
+  const [importing, setImporting] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const venues = useQuery({ queryKey: ['all-venues'], queryFn: allVenues })
@@ -47,9 +49,14 @@ export function EmployeesPage() {
     <section>
       <header className="page-header">
         <h1>{t.employees.title}</h1>
-        <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
-          {t.employees.create}
-        </button>
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => setImporting(true)}>
+            {t.employees.import}
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
+            {t.employees.create}
+          </button>
+        </div>
       </header>
 
       <div className="filters">
@@ -146,6 +153,9 @@ export function EmployeesPage() {
         </>
       )}
 
+      {importing && (
+        <ImportDialog onClose={() => setImporting(false)} onAdded={() => void invalidate()} />
+      )}
       {editing && (
         <EmployeeDialog
           employee={editing === 'new' ? null : editing}

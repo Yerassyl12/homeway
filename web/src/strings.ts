@@ -165,6 +165,20 @@ export const t = {
     close: 'Закрыть',
   },
   employees: {
+    import: 'Загрузить из Excel',
+    importTitle: 'Загрузка сотрудников из Excel',
+    importHint:
+      'Скачайте шаблон, заполните и выберите файл. Адрес — ссылка 2GIS или координаты. До кнопки «Добавить» ничего не сохраняется.',
+    importTemplate: 'Скачать шаблон',
+    importFile: 'Файл Excel',
+    importChecking: 'Проверяем адреса, это может занять до минуты…',
+    importSummary: (ready: number, bad: number) =>
+      `Можно добавить: ${ready}. ${bad ? `С ошибками: ${bad} (добавлены не будут).` : 'Ошибок нет.'}`,
+    importAdd: (n: number) => `Добавить: ${n}`,
+    importDone: (n: number) => `Добавлено сотрудников: ${n}`,
+    importRow: 'Строка',
+    importResult: 'Проверка',
+    importOk: 'Готово к добавлению',
     title: 'Сотрудники',
     create: 'Добавить сотрудника',
     edit: 'Сотрудник',

@@ -29,6 +29,13 @@ uv run pytest --cov=app                                # тесты (нужна 
 uv run ruff check . && uv run mypy                     # линтер и типы
 ```
 
+### Резервные копии
+
+```bash
+./infra/backup.sh                                      # база и фото → backups/
+./infra/verify-backup.sh backups/homeway-<дата>        # восстановить во временную базу и проверить
+```
+
 ### Сервер маршрутов (Valhalla)
 
 ```bash

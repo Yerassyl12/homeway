@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.router import router as audit_router
+from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.errors import register_error_handlers
 from app.directory.drivers_router import router as drivers_router
@@ -38,7 +39,14 @@ async def health(
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="HomeWay API", version="0.1.0", lifespan=lifespan)
+    # Описание API — только для разработки: снаружи оно показывает все адреса и поля.
+    public_docs = get_settings().environment != "production"
+    app = FastAPI(
+        title="HomeWay API",
+        version="0.1.0",
+        lifespan=lifespan,
+        openapi_url="/openapi.json" if public_docs else None,
+    )
     register_error_handlers(app)
     app.include_router(health_router, prefix=API_PREFIX)
     app.include_router(auth_router, prefix=API_PREFIX)

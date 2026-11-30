@@ -1,11 +1,22 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, status
+import httpx
+from fastapi import APIRouter, Query, Request, Response, UploadFile, status
 
+from app.directory import employees_import
 from app.directory import employees_service as service
 from app.directory.access import get_venue_for
-from app.directory.schemas import EmployeeIn, EmployeeOut, EmployeeUpdateIn, ListOut
+from app.directory.schemas import (
+    EmployeeIn,
+    EmployeeOut,
+    EmployeeUpdateIn,
+    ImportIn,
+    ImportPreviewOut,
+    ImportResultOut,
+    ListOut,
+)
+from app.geo.service import HTTP_TIMEOUT_S
 from app.identity.deps import AnyAdmin, CompanyAdmin, DbSession
 from app.identity.router import client_ip
 
@@ -56,6 +67,28 @@ async def list_all_employees(
         db, user=user, venue_id=venue_id, q=q, active=active, limit=limit, offset=offset
     )
     return ListOut(items=items, total=total)
+
+
+@router.get("/employees/import/template")
+async def import_template(_: CompanyAdmin) -> Response:
+    return Response(
+        employees_import.template(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+
+
+@router.post("/employees/import/preview")
+async def import_preview(file: UploadFile, db: DbSession, _: CompanyAdmin) -> ImportPreviewOut:
+    data = await file.read(employees_import.MAX_BYTES + 1)
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT_S) as http:
+        return await employees_import.preview(db, data, http)
+
+
+@router.post("/employees/import", status_code=status.HTTP_201_CREATED)
+async def import_employees(
+    body: ImportIn, request: Request, db: DbSession, actor: CompanyAdmin
+) -> ImportResultOut:
+    return await employees_import.commit(db, actor=actor, rows=body.rows, ip=client_ip(request))
 
 
 @router.get("/employees/{employee_id}")

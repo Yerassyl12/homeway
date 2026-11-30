@@ -3,7 +3,7 @@
 Source spec: [docs/specs/SPEC-trip-execution.md](../docs/specs/SPEC-trip-execution.md)
 Задачи: [tasks/todo.md](todo.md) · Прошлые модули: [archive/](archive/)
 
-> Статус: **ждёт одобрения**.
+> Статус: **ОТЛОЖЕН** (2026-11-30): заказчик решает про GPS и способ для iPhone. Не начинать без его ответа.
 
 ## Решения
 

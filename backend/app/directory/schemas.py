@@ -119,6 +119,35 @@ class EmployeeOut(BaseModel):
     updated_at: datetime
 
 
+class ImportRowIn(Input):
+    venue_id: uuid.UUID
+    employee: EmployeeIn
+
+
+class ImportIn(Input):
+    rows: list[ImportRowIn] = Field(min_length=1, max_length=1000)
+
+
+class ImportRowOut(BaseModel):
+    row: int  # номер строки в Excel
+    venue_name: str
+    full_name: str
+    phone: str
+    venue_id: uuid.UUID | None
+    employee: EmployeeIn | None  # null — строку загрузить нельзя, причина в errors
+    errors: list[str]
+    warnings: list[str]
+
+
+class ImportPreviewOut(BaseModel):
+    rows: list[ImportRowOut]
+    ready: int
+
+
+class ImportResultOut(BaseModel):
+    created: int
+
+
 # --- Водители ---------------------------------------------------------------------------
 
 
