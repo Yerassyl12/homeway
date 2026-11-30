@@ -14,6 +14,7 @@ import {
   type VenueSummary,
 } from './api'
 import { PlanTab } from '../plan/PlanTab'
+import { ContactForm } from '../trips/ContactForm'
 import { VenueShiftDialog } from './VenueShiftDialog'
 
 const BADGE: Record<VenueSummary['answer'], string> = {
@@ -133,7 +134,10 @@ export function ShiftPage() {
       {tab === 'plan' ? (
         <PlanTab date={date} />
       ) : tab === 'drivers' ? (
-        <DriversTab date={date} />
+        <>
+          <ContactForm />
+          <DriversTab date={date} />
+        </>
       ) : (
         <>
           {summary.isPending && <p className="muted">{t.common.loading}</p>}

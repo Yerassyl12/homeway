@@ -727,3 +727,39 @@ textarea {
 .editor-people .btn {
   margin-left: 6px;
 }
+
+/* --- Живые рейсы --- */
+.run-photo {
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: var(--radius);
+  object-fit: contain;
+}
+
+.run-times {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.live-alert,
+.contact-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.stop-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}

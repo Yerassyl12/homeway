@@ -17,8 +17,30 @@ import {
 import { openDraft, type Draft } from './draftApi'
 import { PlanEditor } from './PlanEditor'
 import { time } from './time'
+import { getLive, type LiveRun } from '../trips/api'
+import { LivePanel } from '../trips/LivePanel'
+import { RunDialog } from '../trips/RunDialog'
 
-function Trip({ trip, onNobody }: { trip: PlanTrip; onNobody?: () => void }) {
+const BADGE = {
+  heading: 'badge-warn',
+  waiting: 'badge-warn',
+  driving: 'badge-ok',
+  done: 'badge-off',
+  cancelled: 'badge-off',
+}
+
+function Trip({
+  trip,
+  onNobody,
+  run,
+  onManage,
+}: {
+  trip: PlanTrip
+  onNobody?: () => void
+  run?: LiveRun
+  onManage?: () => void
+}) {
+  const came = new Map(run?.people.map((p) => [p.item_id, p.came]))
   return (
     <li className="plan-trip">
       <div>
@@ -28,6 +50,12 @@ function Trip({ trip, onNobody }: { trip: PlanTrip; onNobody?: () => void }) {
         <span className="muted small">
           {t.plan.people(trip.stops.length)} · {formatDistance(trip.distance_m)}
         </span>
+        {run?.step && <span className={`badge ${BADGE[run.step]}`}>{t.runs.step[run.step]}</span>}
+        {onManage && (
+          <button type="button" className="btn btn-small" onClick={onManage}>
+            {t.runs.manage}
+          </button>
+        )}
         {onNobody && (
           <button type="button" className="btn btn-small" onClick={onNobody}>
             {t.plan.nobodyCame}
@@ -35,7 +63,13 @@ function Trip({ trip, onNobody }: { trip: PlanTrip; onNobody?: () => void }) {
         )}
       </div>
       <div className="muted small">
-        {trip.stops.map((s) => `${s.full_name} ${time(s.eta)}`).join(' → ')}
+        {trip.stops
+          .map((s) =>
+            came.get(s.item_id) === false
+              ? `${s.full_name} (${t.runs.didNotCome})`
+              : `${s.full_name} ${time(s.eta)}`,
+          )
+          .join(' → ')}
       </div>
     </li>
   )
@@ -69,6 +103,16 @@ export function PlanTab({ date }: { date: string }) {
     refetchInterval: 30_000,
     retry: false,
   })
+
+  const liveQuery = useQuery({
+    queryKey: ['live', date],
+    queryFn: () => getLive(date),
+    enabled: live,
+    refetchInterval: 15_000,
+    retry: false,
+  })
+  const runs = new Map(liveQuery.data?.runs.map((r) => [r.trip_id, r]))
+  const [managing, setManaging] = useState<string | null>(null)
 
   async function run(message: string, action: () => Promise<unknown>) {
     setBusy(message)
@@ -118,6 +162,8 @@ export function PlanTab({ date }: { date: string }) {
   if (query.isError) return <p className="error">{t.common.error}</p>
 
   const trips = plan?.drivers.flatMap((d) => d.trips) ?? []
+  const managed = [...trips, ...(plan?.uncovered ?? [])].find((x) => x.id === managing)
+  const managedRun = managing ? runs.get(managing) : undefined
   const working = plan?.drivers.filter((d) => d.trips_count > 0).length ?? 0
   return (
     <div className="plan">
@@ -174,6 +220,7 @@ export function PlanTab({ date }: { date: string }) {
       {plan && plan.edits > 0 && <p className="warn">{t.editor.unpublished(plan.edits)}</p>}
       {plan?.outdated && <p className="warn">{t.plan.outdated}</p>}
 
+      {live && liveQuery.data && <LivePanel date={date} live={liveQuery.data} />}
       {live && plan.outdated && (
         <section className="card side-card" aria-label={t.plan.recommendations}>
           <h3>{t.plan.recommendations}</h3>
@@ -270,8 +317,12 @@ export function PlanTab({ date }: { date: string }) {
                           <Trip
                             key={trip.id}
                             trip={trip}
+                            run={runs.get(trip.id)}
+                            onManage={
+                              live && runs.has(trip.id) ? () => setManaging(trip.id) : undefined
+                            }
                             onNobody={
-                              live && !busy
+                              live && !busy && !runs.get(trip.id)?.step
                                 ? () =>
                                     window.confirm(t.plan.confirmNobody(trip.label)) &&
                                     void run(t.plan.searching, () => nobodyCame(trip.id))
@@ -287,6 +338,16 @@ export function PlanTab({ date }: { date: string }) {
             </tbody>
           </table>
         </>
+      )}
+      {managed && managedRun && (
+        <RunDialog
+          key={managed.id}
+          date={date}
+          label={managed.label}
+          stops={managed.stops}
+          run={managedRun}
+          onClose={() => setManaging(null)}
+        />
       )}
     </div>
   )

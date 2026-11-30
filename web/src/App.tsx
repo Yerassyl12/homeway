@@ -11,6 +11,7 @@ import { EmployeesPage } from './features/employees/EmployeesPage'
 import { RoadMapPage } from './features/roadmap/RoadMapPage'
 import { LateAnswersNotifier } from './features/shift/LateAnswersNotifier'
 import { ShiftPage } from './features/shift/ShiftPage'
+import { StopNotifier } from './features/trips/StopNotifier'
 import { UsersPage } from './features/users/UsersPage'
 import { VenuesPage } from './features/venues/VenuesPage'
 
@@ -61,6 +62,7 @@ function Layout() {
       </aside>
       <LateAnswersNotifier onCount={setLate} />
       <main className="content">
+        <StopNotifier />
         <Routes>
           <Route path="/shift" element={<ShiftPage />} />
           <Route path="/venues" element={<VenuesPage />} />
