@@ -1,6 +1,6 @@
 # HomeWay — схема проекта (живой документ)
 
-> Статус: модули `identity`, `directory`, `routing`, `night-orders` готовы (2026-11-29). Следующий — `dispatch` (план рейсов; нужна спецификация).
+> Статус: модули `identity`, `directory`, `routing`, `night-orders`, `dispatch` готовы (2026-11-30). Следующие — `plan-editor` и `notifications`.
 > Обновляется после каждого ответа.
 
 ## 1. Что это

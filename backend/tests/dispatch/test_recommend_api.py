@@ -1,7 +1,9 @@
+from datetime import date
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import text
 
 from app.identity.models import Role
 from tests.conftest import FakeClock, LoginAs, bearer, login
@@ -145,3 +147,25 @@ async def test_only_company_admin_and_no_plan(client: AsyncClient, login_as: Log
             assert (await client.post(f"{API}/{path}", headers=h)).status_code == 403
     _, h = await login_as(Role.COMPANY_ADMIN)
     assert (await client.get(f"{S}/recommendations", headers=h)).status_code == 404
+
+
+async def test_rebuild_is_not_blocked_by_advice_search(  # type: ignore[no-untyped-def]
+    client: AsyncClient, published, engine
+) -> None:
+    """Пока ищутся рекомендации, админ может построить план заново (найдено в браузере)."""
+    h, *_ = published
+    async with engine.connect() as other:
+        key = {"k": date(2030, 11, 28).toordinal()}
+        await other.execute(text("SELECT pg_advisory_xact_lock(2, :k)"), key)
+        assert (await client.post(f"{S}/plans/final", headers=h)).status_code == 201
+
+
+async def test_two_builds_at_once_are_refused(  # type: ignore[no-untyped-def]
+    client: AsyncClient, published, engine
+) -> None:
+    h, *_ = published
+    async with engine.connect() as other:
+        key = {"k": date(2030, 11, 29).toordinal()}
+        await other.execute(text("SELECT pg_advisory_xact_lock(:k)"), key)
+        r = await client.post(f"{API}/shifts/2030-11-29/plans/final", headers=h)
+        assert r.status_code == 409 and r.json()["error"]["code"] == "plan_building"

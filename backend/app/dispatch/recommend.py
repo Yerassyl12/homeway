@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock
@@ -70,6 +70,22 @@ async def _published(db: AsyncSession, shift_date: date) -> Plan:
     return plan
 
 
+async def _fresh(
+    db: AsyncSession, plan: Plan, fingerprint: str, now: datetime
+) -> list[Recommendation]:
+    return list(
+        await db.scalars(
+            select(Recommendation)
+            .where(
+                Recommendation.plan_id == plan.id,
+                Recommendation.fingerprint == fingerprint,
+                Recommendation.built_at > now - FRESH,
+            )
+            .order_by(Recommendation.seq)
+        )
+    )
+
+
 async def list_for(
     db: AsyncSession, routing: RoutingProvider, shift_date: date
 ) -> list[RecommendationOut]:
@@ -78,19 +94,12 @@ async def list_for(
     if world.fingerprint == plan.fingerprint:
         return []
     now = clock.utcnow()
-    existing = list(
-        await db.scalars(
-            select(Recommendation)
-            .where(
-                Recommendation.plan_id == plan.id,
-                Recommendation.fingerprint == world.fingerprint,
-                Recommendation.built_at > now - FRESH,
-            )
-            .order_by(Recommendation.seq)
-        )
-    )
+    existing = await _fresh(db, plan, world.fingerprint, now)
     if not existing:
-        await service.lock(db, shift_date)
+        # Свой лок: поиск вариантов не мешает построить план заново. Второй запрос ждёт первого.
+        await db.execute(text("SELECT pg_advisory_xact_lock(2, :k)"), {"k": shift_date.toordinal()})
+        existing = await _fresh(db, plan, world.fingerprint, now)
+    if not existing:
         await db.execute(delete(Recommendation).where(Recommendation.plan_id == plan.id))
         existing = await _build(db, routing, plan, world, now)
         await db.commit()
