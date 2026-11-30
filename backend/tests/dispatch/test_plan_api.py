@@ -104,6 +104,8 @@ async def test_shortage_target_absence_and_not_needed(  # type: ignore[no-untype
     r = await client.put(f"{S}/targets/{d1.id}", headers=h, json={"trips": 2})
     assert r.status_code == 204
 
+    listed = {d["full_name"]: d for d in (await client.get(f"{S}/drivers", headers=h)).json()}
+    assert listed["Ержан"]["target"] == 2 and listed["Гость"]["target"] is None
     plan = (await client.post(f"{S}/plans/final", headers=h)).json()
     by = {d["full_name"]: d for d in plan["drivers"]}
     assert by["Ержан"]["trips_count"] == 2 and by["Ержан"]["target"] == 2

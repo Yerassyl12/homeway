@@ -49,6 +49,24 @@ export function putProfile(
   return api<Driver>(`/drivers/${id}/profile`, { method: 'PUT', body })
 }
 
+export interface Assignment {
+  driver_id: string
+  assigned: boolean
+  venue_ids: string[]
+  daily_trips: number | null
+  note: string | null
+}
+
+export const getAssignment = (id: string) => api<Assignment>(`/drivers/${id}/assignment`)
+
+export const putAssignment = (
+  id: string,
+  body: { venue_ids: string[]; daily_trips: number | null },
+) => api<Assignment>(`/drivers/${id}/assignment`, { method: 'PUT', body })
+
+export const deleteAssignment = (id: string) =>
+  api<Assignment>(`/drivers/${id}/assignment`, { method: 'DELETE' })
+
 export function putVehicle(
   id: string,
   body: { plate: string; make_model: string; color: string; seats: number },

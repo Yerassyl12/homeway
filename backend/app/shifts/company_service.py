@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.audit.service import record_event
 from app.core.errors import DomainError
 from app.directory.models import DriverPreferredVenue, DriverProfile, Employee, Vehicle, Venue
+from app.dispatch.models import ShiftDriverTarget
 from app.geo.schemas import Point
 from app.identity.models import Role, User
 from app.shifts import rules
@@ -115,13 +116,23 @@ async def late_answers(
 
 async def drivers(db: AsyncSession, shift_date: date) -> list[DriverShiftOut]:
     rows = await db.execute(
-        select(User, DriverProfile.home_lat, Vehicle.id, DriverShiftAbsence.reason)
+        select(
+            User,
+            DriverProfile.home_lat,
+            Vehicle.id,
+            DriverShiftAbsence.reason,
+            ShiftDriverTarget.trips,
+        )
         .outerjoin(DriverProfile, DriverProfile.user_id == User.id)
         .outerjoin(Vehicle, Vehicle.driver_id == User.id)
         .outerjoin(
             DriverShiftAbsence,
             (DriverShiftAbsence.driver_id == User.id)
             & (DriverShiftAbsence.shift_date == shift_date),
+        )
+        .outerjoin(
+            ShiftDriverTarget,
+            (ShiftDriverTarget.driver_id == User.id) & (ShiftDriverTarget.shift_date == shift_date),
         )
         .where(User.role == Role.DRIVER, User.is_active.is_(True))
         .order_by(User.full_name)
@@ -134,8 +145,9 @@ async def drivers(db: AsyncSession, shift_date: date) -> list[DriverShiftOut]:
             complete=home is not None and vehicle is not None,
             absent=reason is not None,
             reason=reason,
+            target=target,
         )
-        for user, home, vehicle, reason in rows
+        for user, home, vehicle, reason, target in rows
     ]
 
 

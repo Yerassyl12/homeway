@@ -6,7 +6,7 @@ import { LocationInput } from '../../components/LocationInput'
 import { prettyPhone } from '../../lib/phone'
 import { t } from '../../strings'
 import { allVenues } from '../venues/api'
-import { putProfile, putVehicle, putVehiclePhoto, vehiclePhoto, type Driver } from './api'
+import { deleteAssignment, getAssignment, putAssignment, putProfile, putVehicle, putVehiclePhoto, vehiclePhoto, type Driver } from './api'
 
 /** Фото с авторизацией: грузим как blob и показываем через object URL. */
 function VehiclePhoto({ vehicleId, version }: { vehicleId: string; version: string }) {
@@ -64,6 +64,18 @@ export function DriverCard({
 
   const venues = useQuery({ queryKey: ['all-venues'], queryFn: allVenues })
 
+  const assignment = useQuery({
+    queryKey: ['assignment', driver.id],
+    queryFn: () => getAssignment(driver.id),
+  })
+  // null — админ ещё не трогал: показываем то, что на сервере.
+  const [pinEdit, setPinEdit] = useState<{ on: boolean; trips: string } | null>(null)
+  const pin = pinEdit ?? {
+    on: assignment.data?.assigned ?? false,
+    trips: String(assignment.data?.daily_trips ?? ''),
+  }
+  const pinEmpty = pin.on && preferred.length === 0 && !pin.trips
+
   const vehicleTouched = Boolean(plate.trim() || makeModel.trim() || color.trim())
   const vehicleComplete = Boolean(plate.trim() && makeModel.trim() && color.trim())
 
@@ -83,6 +95,16 @@ export function DriverCard({
         next = await putVehicle(driver.id, { plate, make_model: makeModel, color, seats })
         setPlate(next.vehicle?.plate_display ?? plate)
       }
+      if (pin.on) {
+        await putAssignment(driver.id, {
+          venue_ids: preferred,
+          daily_trips: pin.trips ? Number(pin.trips) : null,
+        })
+      } else if (assignment.data?.assigned) {
+        await deleteAssignment(driver.id)
+      }
+      setPinEdit(null)
+      void assignment.refetch()
       setDriver(next)
       setSaved(true)
       onChanged()
@@ -142,6 +164,36 @@ export function DriverCard({
             </label>
           ))}
         </fieldset>
+
+        <div className="pin-box">
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={pin.on}
+              disabled={!assignment.data}
+              onChange={(e) => setPinEdit({ ...pin, on: e.target.checked })}
+            />
+            {t.drivers.pin}
+          </label>
+          <p className="hint small">{t.drivers.pinHint}</p>
+          {pin.on && (
+            <label className="field">
+              <span>{t.drivers.dailyTrips}</span>
+              <select
+                value={pin.trips}
+                onChange={(e) => setPinEdit({ ...pin, trips: e.target.value })}
+              >
+                <option value="">{t.drivers.anyTrips}</option>
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {pinEmpty && <p className="warn">{t.drivers.pinEmpty}</p>}
+        </div>
 
         <h3>{t.drivers.vehicleSection}</h3>
         <div className="form-grid">
@@ -213,7 +265,7 @@ export function DriverCard({
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={busy || (vehicleTouched && !vehicleComplete)}
+            disabled={busy || pinEmpty || (vehicleTouched && !vehicleComplete)}
           >
             {t.common.save}
           </button>

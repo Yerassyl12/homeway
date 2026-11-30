@@ -63,7 +63,7 @@ describe('ShiftPage', () => {
     vi.spyOn(window, 'prompt').mockReturnValue('заболел')
     const fetchMock = routeFetch({
       [`GET /shifts/${D}`]: summary,
-      [`GET /shifts/${D}/drivers`]: [{ driver_id: 'd1', full_name: 'Ержан', phone: '+77010000003', complete: true, absent: false, reason: null }],
+      [`GET /shifts/${D}/drivers`]: [{ driver_id: 'd1', full_name: 'Ержан', phone: '+77010000003', complete: true, absent: false, reason: null, target: null }],
       [`PUT /shifts/${D}/absences/d1`]: new Response(null, { status: 204 }),
     })
     renderWithQuery(<ShiftPage />)

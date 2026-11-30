@@ -105,6 +105,7 @@ class DriverShiftOut(BaseModel):
     complete: bool  # есть дом и машина
     absent: bool
     reason: str | None
+    target: int | None  # рейсов на эту смену, если админ указал
 
 
 class InputPerson(BaseModel):

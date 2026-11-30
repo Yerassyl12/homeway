@@ -6,12 +6,14 @@ import { t } from '../../strings'
 import {
   clearAbsent,
   setAbsent,
+  setTarget,
   shiftDrivers,
   shiftSummary,
   todayShift,
   type DriverShift,
   type VenueSummary,
 } from './api'
+import { PlanTab } from '../plan/PlanTab'
 import { VenueShiftDialog } from './VenueShiftDialog'
 
 const BADGE: Record<VenueSummary['answer'], string> = {
@@ -31,6 +33,10 @@ function DriversTab({ date }: { date: string }) {
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['shift-drivers', date] }),
   })
+  const target = useMutation({
+    mutationFn: (v: { id: string; trips: number | null }) => setTarget(date, v.id, v.trips),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['shift-drivers', date] }),
+  })
   if (drivers.isPending) return <p className="muted">{t.common.loading}</p>
   return (
     <table className="table">
@@ -39,6 +45,7 @@ function DriversTab({ date }: { date: string }) {
           <th>{t.shift.driver}</th>
           <th>{t.users.phone}</th>
           <th>{t.shift.status}</th>
+          <th>{t.plan.tripsToday}</th>
           <th>{t.users.actions}</th>
         </tr>
       </thead>
@@ -55,6 +62,23 @@ function DriversTab({ date }: { date: string }) {
               ) : (
                 <span className="badge badge-warn">{t.shift.incomplete}</span>
               )}
+            </td>
+            <td>
+              <select
+                aria-label={`${t.plan.tripsToday}: ${d.full_name}`}
+                value={d.target ?? ''}
+                disabled={d.absent}
+                onChange={(e) =>
+                  target.mutate({ id: d.driver_id, trips: e.target.value ? Number(e.target.value) : null })
+                }
+              >
+                <option value="">{t.plan.asAssigned}</option>
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
             </td>
             <td className="actions">
               <button
@@ -74,7 +98,7 @@ function DriversTab({ date }: { date: string }) {
 
 export function ShiftPage() {
   const [date, setDate] = useState(todayShift())
-  const [tab, setTab] = useState<'venues' | 'drivers'>('venues')
+  const [tab, setTab] = useState<'venues' | 'drivers' | 'plan'>('venues')
   const [open, setOpen] = useState<string | null>(null)
   const summary = useQuery({
     queryKey: ['shift-summary', date],
@@ -93,7 +117,7 @@ export function ShiftPage() {
       </header>
       <p className="muted small">{t.shift.deadlines}</p>
       <div className="tabs" role="tablist">
-        {(['venues', 'drivers'] as const).map((value) => (
+        {(['venues', 'drivers', 'plan'] as const).map((value) => (
           <button
             key={value}
             type="button"
@@ -102,12 +126,14 @@ export function ShiftPage() {
             className={tab === value ? 'tab active' : 'tab'}
             onClick={() => setTab(value)}
           >
-            {value === 'venues' ? t.shift.venuesTab : t.shift.driversTab}
+            {{ venues: t.shift.venuesTab, drivers: t.shift.driversTab, plan: t.plan.tab }[value]}
           </button>
         ))}
       </div>
 
-      {tab === 'drivers' ? (
+      {tab === 'plan' ? (
+        <PlanTab date={date} />
+      ) : tab === 'drivers' ? (
         <DriversTab date={date} />
       ) : (
         <>

@@ -636,3 +636,43 @@ textarea {
   padding: 10px 14px;
   box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
 }
+
+/* --- План смены --- */
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.plan-head,
+.recommendation {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.plan-head h2 {
+  font-size: 18px;
+}
+
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plan-trip .btn {
+  margin-left: 8px;
+}
+
+.recommendation ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.pin-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

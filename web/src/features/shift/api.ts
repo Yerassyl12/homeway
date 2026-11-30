@@ -59,6 +59,7 @@ export interface DriverShift {
   complete: boolean
   absent: boolean
   reason: string | null
+  target: number | null
 }
 
 export const shiftSummary = (date: string) => api<ShiftSummary>(`/shifts/${date}`)
@@ -100,6 +101,11 @@ export const setAbsent = (date: string, driverId: string, reason: string) =>
 
 export const clearAbsent = (date: string, driverId: string) =>
   api<void>(`/shifts/${date}/absences/${driverId}`, { method: 'DELETE' })
+
+export const setTarget = (date: string, driverId: string, trips: number | null) =>
+  trips === null
+    ? api<void>(`/shifts/${date}/targets/${driverId}`, { method: 'DELETE' })
+    : api<void>(`/shifts/${date}/targets/${driverId}`, { method: 'PUT', body: { trips } })
 
 /** Дата смены «сегодня» по Алматы: до 08:00 — ещё вчерашняя смена. */
 export function todayShift(now: Date = new Date()): string {

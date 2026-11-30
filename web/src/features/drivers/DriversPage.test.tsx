@@ -59,6 +59,7 @@ describe('DriversPage', () => {
     const fetchMock = routeFetch({
       'GET /drivers': { items: [bare], total: 1 },
       'GET /venues': venues,
+      'GET /drivers/d1/assignment': { driver_id: 'd1', assigned: false, venue_ids: [], daily_trips: null, note: null },
       'PUT /drivers/d1/profile': { ...withAll, vehicle: null },
       'PUT /drivers/d1/vehicle': withAll,
     })
@@ -97,6 +98,7 @@ describe('DriversPage', () => {
     const fetchMock = routeFetch({
       'GET /drivers': { items: [{ ...bare, vehicle }], total: 1 },
       'GET /venues': venues,
+      'GET /drivers/d1/assignment': { driver_id: 'd1', assigned: false, venue_ids: [], daily_trips: null, note: null },
       'PUT /drivers/d1/vehicle/photo': json(422, {
         error: { code: 'invalid_photo', message: 'Это не фото или файл повреждён' },
       }),
@@ -109,5 +111,25 @@ describe('DriversPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('не фото')
     expect(sentBody(fetchMock, 'PUT /drivers/d1/vehicle/photo')).toBeInstanceOf(FormData)
+  })
+
+  it('pins a driver to venues with a daily number of trips', async () => {
+    const mock = routeFetch({
+      'GET /drivers': { items: [{ ...bare, preferred_venues: venues.items }], total: 1 },
+      'GET /venues': venues,
+      'GET /drivers/d1/assignment': { driver_id: 'd1', assigned: false, venue_ids: ['v1'], daily_trips: null, note: null },
+      'PUT /drivers/d1/profile': { ...bare, preferred_venues: venues.items },
+      'PUT /drivers/d1/assignment': { driver_id: 'd1', assigned: true, venue_ids: ['v1'], daily_trips: 2, note: null },
+    })
+    renderWithQuery(<DriversPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Изменить' }))
+    const pin = screen.getByLabelText(/Закрепить водителя/)
+    await waitFor(() => expect(pin).toBeEnabled())
+    await userEvent.click(pin)
+    await userEvent.selectOptions(screen.getByLabelText('Рейсов в день'), '2')
+    await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() =>
+      expect(sentBody(mock, 'PUT /drivers/d1/assignment')).toEqual({ venue_ids: ['v1'], daily_trips: 2 }),
+    )
   })
 })
