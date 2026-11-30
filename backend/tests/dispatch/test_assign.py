@@ -120,3 +120,13 @@ def test_random_night_is_valid_and_better_than_greedy(seed: int) -> None:
     )
     if len(plan.uncovered) == len(base.uncovered):
         assert empty(plan) < empty(base)
+
+
+def test_driver_with_a_bad_home_address_still_works() -> None:
+    w = city()
+    trips = [trip(w, "t", "A", 300)]
+    t = w.travel()
+    plan = assign(trips, [Driver("lost", 4)], t, time_limit_s=1)
+    assert [x.key for x in plan.routes["lost"]] == ["t"]
+    assert plan.warnings == ["Водитель lost: до дома нет дороги — поправьте адрес"]
+    assert empty_drive(Driver("lost", 4), plan.routes["lost"], t) == (0, 0)

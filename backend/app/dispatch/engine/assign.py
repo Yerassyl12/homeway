@@ -15,6 +15,7 @@ from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from app.dispatch.engine.model import Driver, Key, Rules, Travel, Trip
 
 FAR = 10**7  # «нельзя»: больше любой длительности смены
+UNKNOWN_HOME_S = 3600
 # Штрафы. Единица — секунда пустого пробега.
 P_FIXED = 20_000_000  # не добрали закреплённое число рейсов
 P_DROP = 10_000_000  # рейс без водителя
@@ -37,7 +38,8 @@ def empty_drive(driver: Driver, route: list[Trip], travel: Travel) -> tuple[int,
     hops = [(driver.key, route[0].venue)]
     hops += [(a.last, b.venue) for a, b in pairwise(route)]
     hops.append((route[-1].last, driver.key))
-    legs = [travel.get(a, b) or (FAR, FAR) for a, b in hops]
+    # Пары без дороги (адрес дома надо поправить) в пробег не входят.
+    legs = [leg for a, b in hops if (leg := travel.get(a, b)) is not None]
     return sum(s for s, _ in legs), sum(m for _, m in legs)
 
 
@@ -46,12 +48,11 @@ def fits(a: Trip, b: Trip, travel: Travel, rules: Rules) -> bool:
     return drive is not None and a.end_s + drive[0] + rules.buffer_s <= b.arrive_s
 
 
-def may_drive(driver: Driver, trip: Trip, travel: Travel, shift_end_s: int) -> bool:
+def may_drive(driver: Driver, trip: Trip, shift_end_s: int) -> bool:
     return (
         len(trip.people) <= driver.seats
         and (not driver.venues or trip.venue in driver.venues)
         and trip.end_s <= shift_end_s
-        and travel.get(driver.key, trip.venue) is not None
     )
 
 
@@ -63,9 +64,7 @@ def violations(
     for d in drivers:
         route = plan.routes.get(d.key, [])
         bad += [
-            f"{d.key}: рейс {t.key} ему нельзя"
-            for t in route
-            if not may_drive(d, t, travel, shift_end_s)
+            f"{d.key}: рейс {t.key} ему нельзя" for t in route if not may_drive(d, t, shift_end_s)
         ]
         bad += [
             f"{d.key}: {a.key} → {b.key} не успевает"
@@ -79,7 +78,10 @@ def violations(
     return bad
 
 
-def _warnings(plan: Assignment, drivers: list[Driver]) -> None:
+def _warnings(plan: Assignment, drivers: list[Driver], trips: list[Trip], travel: Travel) -> None:
+    for d in drivers:
+        if trips and all(travel.get(d.key, t.venue) is None for t in trips):
+            plan.warnings.append(f"Водитель {d.key}: до дома нет дороги — поправьте адрес")
     for t in plan.uncovered:
         plan.warnings.append(f"Рейс {t.key} остался без водителя")
     for d in drivers:
@@ -101,7 +103,7 @@ def greedy(
         for d in drivers:
             route = plan.routes[d.key]
             full = d.fixed_trips is not None and len(route) >= d.fixed_trips
-            if full or not may_drive(d, t, travel, shift_end_s):
+            if full or not may_drive(d, t, shift_end_s):
                 continue
             if not route or fits(route[-1], t, travel, rules):
                 route.append(t)
@@ -124,7 +126,7 @@ def assign(
     plan = Assignment({d.key: [] for d in drivers})
     if not trips or not drivers:
         plan.uncovered = list(trips)
-        _warnings(plan, drivers)
+        _warnings(plan, drivers, trips, travel)
         return plan
 
     n, m = len(trips), len(drivers)
@@ -139,10 +141,10 @@ def assign(
                 gap[i][j] = b.arrive_s - a.arrive_s
         for k, d in enumerate(drivers):
             out, back = travel.get(d.key, a.venue), travel.get(a.last, d.key)
-            if out is not None:
-                cost[n + k][i] = out[0]
-                gap[n + k][i] = 0
-            cost[i][n + m + k] = back[0] if back else FAR // 10
+            # Неточный адрес дома не лишает водителя рейсов — только удорожает их.
+            cost[n + k][i] = out[0] if out else UNKNOWN_HOME_S
+            cost[i][n + m + k] = back[0] if back else UNKNOWN_HOME_S
+            gap[n + k][i] = 0
             gap[i][n + m + k] = 0
     for k in range(m):
         for e in range(m):
@@ -165,7 +167,7 @@ def assign(
     for i, t in enumerate(trips):
         index = manager.NodeToIndex(i)
         clock.CumulVar(index).SetValue(t.arrive_s - base)
-        able = [k for k, d in enumerate(drivers) if may_drive(d, t, travel, shift_end_s)]
+        able = [k for k, d in enumerate(drivers) if may_drive(d, t, shift_end_s)]
         routing.VehicleVar(index).SetValues([-1, *able])
         routing.AddDisjunction([index], P_DROP)
 
@@ -196,7 +198,7 @@ def assign(
     solution = routing.SolveWithParameters(params)
     if solution is None:  # рейсы необязательны, поэтому пустое решение есть всегда
         plan = greedy(trips, drivers, travel, rules, shift_end_s)
-        _warnings(plan, drivers)
+        _warnings(plan, drivers, trips, travel)
         return plan
 
     covered = set()
@@ -208,5 +210,5 @@ def assign(
             plan.routes[d.key].append(trips[node])
             index = solution.Value(routing.NextVar(index))
     plan.uncovered = [t for i, t in enumerate(trips) if i not in covered]
-    _warnings(plan, drivers)
+    _warnings(plan, drivers, trips, travel)
     return plan
