@@ -44,6 +44,10 @@ describe('VenuesPage', () => {
     expect(within(row).getByText('ТЦ')).toBeInTheDocument()
     expect(within(row).getByText('нет админа')).toBeInTheDocument()
     expect(within(row).getByText('12')).toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: 'Сотрудники' })).toHaveAttribute(
+      'href',
+      '/employees?venue=v1',
+    )
   })
 
   it('creates a venue with a point from a 2GIS link and assigns an admin', async () => {

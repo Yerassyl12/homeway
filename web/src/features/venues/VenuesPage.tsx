@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { Pager } from '../../components/Pager'
@@ -102,6 +103,11 @@ export function VenuesPage() {
                   </td>
                   <td>{v.employees_count}</td>
                   <td className="actions">
+                    {v.is_active && (
+                      <Link className="btn btn-small" to={`/employees?venue=${v.id}`}>
+                        {t.employees.title}
+                      </Link>
+                    )}
                     <button type="button" className="btn btn-small" onClick={() => setEditing(v)}>
                       {t.common.edit}
                     </button>

@@ -86,10 +86,16 @@ async def list_employees(
     return [to_out(employee, name) for employee, name in rows], total
 
 
-async def add_employee(
-    db: AsyncSession, *, actor: User, venue: Venue, data: EmployeeIn, ip: str
-) -> Employee:
-    """Сотрудник + запись в журнал, без commit. Доступ к заведению проверяет вызывающий."""
+async def create_employee(
+    db: AsyncSession, *, actor: User, venue_id: uuid.UUID, data: EmployeeIn, ip: str
+) -> EmployeeOut:
+    venue = await get_venue_for(db, actor, venue_id)
+    if not venue.is_active:
+        raise DomainError(
+            "venue_inactive",
+            "Заведение отключено: добавить сотрудника нельзя",
+            status_code=status.HTTP_409_CONFLICT,
+        )
     employee = Employee(
         venue_id=venue.id,
         full_name=data.full_name,
@@ -115,20 +121,6 @@ async def add_employee(
         },
         ip=ip,
     )
-    return employee
-
-
-async def create_employee(
-    db: AsyncSession, *, actor: User, venue_id: uuid.UUID, data: EmployeeIn, ip: str
-) -> EmployeeOut:
-    venue = await get_venue_for(db, actor, venue_id)
-    if not venue.is_active:
-        raise DomainError(
-            "venue_inactive",
-            "Заведение отключено: добавить сотрудника нельзя",
-            status_code=status.HTTP_409_CONFLICT,
-        )
-    employee = await add_employee(db, actor=actor, venue=venue, data=data, ip=ip)
     await db.commit()
     await db.refresh(employee)
     return to_out(employee, venue.name)

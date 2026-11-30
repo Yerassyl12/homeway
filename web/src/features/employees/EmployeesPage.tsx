@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { Pager } from '../../components/Pager'
@@ -13,18 +14,19 @@ import {
   type EmployeeFilters,
 } from './api'
 import { EmployeeDialog } from './EmployeeDialog'
-import { ImportDialog } from './ImportDialog'
 
 export function EmployeesPage() {
   const queryClient = useQueryClient()
-  const [filters, setFilters] = useState<EmployeeFilters>({
-    venueId: '',
+  // Заведение — в адресе страницы: сюда ведёт кнопка «Сотрудники» со страницы заведений.
+  const [params, setParams] = useSearchParams()
+  const venueId = params.get('venue') ?? ''
+  const [local, setFilters] = useState<Omit<EmployeeFilters, 'venueId'>>({
     q: '',
     active: 'true',
     offset: 0,
   })
+  const filters: EmployeeFilters = { ...local, venueId }
   const [editing, setEditing] = useState<Employee | 'new' | null>(null)
-  const [importing, setImporting] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const venues = useQuery({ queryKey: ['all-venues'], queryFn: allVenues })
@@ -33,7 +35,10 @@ export function EmployeesPage() {
     queryFn: () => listEmployees(filters),
     placeholderData: keepPreviousData,
   })
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['employees'] })
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['employees'] })
+    await queryClient.invalidateQueries({ queryKey: ['venues'] }) // число сотрудников
+  }
 
   const toggle = useMutation({
     mutationFn: (e: Employee) => setEmployeeActive(e.id, !e.is_active),
@@ -41,7 +46,7 @@ export function EmployeesPage() {
     onError: (e) => setActionError(e instanceof ApiError ? e.message : t.common.error),
   })
 
-  const update = (patch: Partial<EmployeeFilters>) =>
+  const update = (patch: Partial<typeof local>) =>
     setFilters((f) => ({ ...f, offset: 0, ...patch }))
 
   const data = query.data
@@ -49,14 +54,9 @@ export function EmployeesPage() {
     <section>
       <header className="page-header">
         <h1>{t.employees.title}</h1>
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => setImporting(true)}>
-            {t.employees.import}
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
-            {t.employees.create}
-          </button>
-        </div>
+        <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
+          {t.employees.create}
+        </button>
       </header>
 
       <div className="filters">
@@ -70,7 +70,10 @@ export function EmployeesPage() {
         <select
           aria-label={t.employees.venue}
           value={filters.venueId}
-          onChange={(e) => update({ venueId: e.target.value })}
+          onChange={(e) => {
+            update({})
+            setParams(e.target.value ? { venue: e.target.value } : {}, { replace: true })
+          }}
         >
           <option value="">{t.employees.allVenues}</option>
           {(venues.data ?? []).map((v) => (
@@ -153,9 +156,6 @@ export function EmployeesPage() {
         </>
       )}
 
-      {importing && (
-        <ImportDialog onClose={() => setImporting(false)} onAdded={() => void invalidate()} />
-      )}
       {editing && (
         <EmployeeDialog
           employee={editing === 'new' ? null : editing}

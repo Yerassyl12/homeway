@@ -42,6 +42,18 @@ describe('EmployeesPage', () => {
     )
   })
 
+  it('opens with the venue from the address', async () => {
+    const fetchMock = routeFetch({ 'GET /venues': venues, 'GET /employees': { items: [], total: 0 } })
+    renderWithQuery(<EmployeesPage />, '/employees?venue=v2')
+
+    await screen.findByRole('option', { name: 'Алма' })
+    expect(screen.getByLabelText('Заведение')).toHaveValue('v2')
+    const urls = fetchMock.mock.calls.map(([url]) => String(url)).filter((u) => u.includes('/employees'))
+    expect(urls.every((u) => u.includes('venue_id=v2'))).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Добавить сотрудника' }))
+    expect(within(screen.getByRole('dialog')).getByLabelText('Заведение')).toHaveValue('v2')
+  })
+
   it('creates an employee in the chosen venue with a normalized phone mask', async () => {
     const fetchMock = routeFetch({
       'GET /venues': venues,
@@ -79,34 +91,5 @@ describe('EmployeesPage', () => {
     expect(within(dialog).queryByRole('combobox', { name: 'Заведение' })).not.toBeInTheDocument()
     expect(within(dialog).getByText('Мега')).toBeInTheDocument()
     expect(within(dialog).getByTestId('marker')).toHaveTextContent('43.26,76.92')
-  })
-
-  it('imports only the valid rows of an Excel file', async () => {
-    const row = (n: number, ok: boolean) => ({
-      row: n,
-      venue_name: 'Мега',
-      full_name: `Имя ${n}`,
-      phone: '+77015551234',
-      venue_id: 'v1',
-      employee: ok ? { full_name: `Имя ${n}` } : null,
-      errors: ok ? [] : ['Нет адреса'],
-      warnings: [],
-    })
-    const fetchMock = routeFetch({
-      'GET /venues': venues,
-      'GET /employees': { items: [], total: 0 },
-      'POST /employees/import/preview': { rows: [row(2, true), row(3, false)], ready: 1 },
-      'POST /employees/import': { created: 1 },
-    })
-    renderWithQuery(<EmployeesPage />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Загрузить из Excel' }))
-    await userEvent.upload(screen.getByLabelText('Файл Excel'), new File(['x'], 'a.xlsx'))
-    expect(await screen.findByText('Нет адреса')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Добавить: 1' }))
-    expect(await screen.findByText('Добавлено сотрудников: 1')).toBeInTheDocument()
-    const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/employees/import'))
-    expect(JSON.parse(String(call?.[1]?.body))).toEqual({
-      rows: [{ venue_id: 'v1', employee: { full_name: 'Имя 2' } }],
-    })
   })
 })
