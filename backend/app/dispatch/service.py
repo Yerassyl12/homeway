@@ -26,6 +26,7 @@ from app.dispatch.engine.preliminary import preliminary
 from app.dispatch.models import (
     DriverAssignment,
     Plan,
+    PlanDraft,
     PlanDriverCount,
     PlanTrip,
     PlanTripStop,
@@ -207,6 +208,54 @@ async def latest(db: AsyncSession, shift_date: date, kind: str, *states: str) ->
     )
 
 
+async def draft_of(db: AsyncSession, shift_date: date) -> PlanDraft | None:
+    return await db.scalar(
+        select(PlanDraft)
+        .where(PlanDraft.shift_date == shift_date)
+        .execution_options(populate_existing=True)
+    )
+
+
+async def edits_count(db: AsyncSession, shift_date: date) -> int:
+    draft = await draft_of(db, shift_date)
+    return len(draft.history) if draft else 0
+
+
+async def drop_edits(db: AsyncSession, shift_date: date, *, discard: bool) -> None:
+    """Новый план вместо правленого: правки терять нельзя, пока админ не согласился."""
+    draft = await draft_of(db, shift_date)
+    if draft is None:
+        return
+    if draft.history and not discard:
+        raise conflict(
+            "edits_exist", "Есть неопубликованные ручные правки — опубликуйте или отмените их"
+        )
+    await db.delete(draft)
+    await db.flush()
+
+
+async def is_running(db: AsyncSession, shift_date: date) -> bool:
+    """Первый рейс опубликованного плана уже начался."""
+    plan = await latest(db, shift_date, FINAL, "published")
+    if plan is None:
+        return False
+    first = await db.scalar(select(func.min(PlanTrip.arrive_at)).where(PlanTrip.plan_id == plan.id))
+    return first is not None and first <= clock.utcnow()
+
+
+async def ensure_not_running(db: AsyncSession, shift_date: date) -> None:
+    if await is_running(db, shift_date):
+        raise conflict(
+            "shift_running", "Рейсы уже начались — план можно только править, не строить заново"
+        )
+
+
+async def working(db: AsyncSession, shift_date: date) -> Plan | None:
+    """План, с которым работает админ: последний, а когда рейсы уже едут — опубликованный."""
+    states = ("published",) if await is_running(db, shift_date) else ()
+    return await latest(db, shift_date, FINAL, *states)
+
+
 async def promised(db: AsyncSession, shift_date: date) -> dict[uuid.UUID, int]:
     plan = await latest(db, shift_date, PRELIMINARY)
     if plan is None:
@@ -272,7 +321,9 @@ async def lock(db: AsyncSession, shift_date: date) -> None:
         text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": shift_date.toordinal()}
     )
     if not got:
-        raise conflict("plan_building", "План этой смены уже строится — подождите минуту")
+        raise conflict(
+            "plan_building", "План этой смены сейчас строится или меняется — подождите немного"
+        )
 
 
 async def new_plan(
@@ -360,8 +411,11 @@ async def build_final_plan(
     actor: User | None,
     shift_date: date,
     ip: str | None = None,
+    discard_edits: bool = False,
 ) -> Plan:
     await lock(db, shift_date)
+    await ensure_not_running(db, shift_date)
+    await drop_edits(db, shift_date, discard=discard_edits)
     world = await read_world(db, shift_date)
     start = shift_start(shift_date)
     points: dict[Key, Point] = {d.driver_id: d.home for d in world.data.drivers}
@@ -474,6 +528,8 @@ async def publish(
     if newest is None or newest.id != plan.id:
         raise conflict("plan_replaced", "Есть более новый план — откройте его")
     if plan.status == "draft":
+        await ensure_not_running(db, plan.shift_date)
+        await drop_edits(db, plan.shift_date, discard=False)
         world = await read_world(db, plan.shift_date)
         if world.fingerprint != plan.fingerprint and not force:
             raise conflict(
@@ -569,6 +625,8 @@ async def view(db: AsyncSession, plan: Plan) -> PlanOut:
         published_at=plan.published_at,
         outdated=plan.kind == FINAL and world.fingerprint != plan.fingerprint,
         warnings=plan.warnings,
+        can_rebuild=not await is_running(db, plan.shift_date),
+        edits=await edits_count(db, plan.shift_date),
         drivers=[
             PlanDriverOut(
                 driver_id=u.id,
@@ -588,7 +646,7 @@ async def view(db: AsyncSession, plan: Plan) -> PlanOut:
 
 async def current(db: AsyncSession, shift_date: date) -> PlanOut:
     """Последний окончательный план (в том числе черновик), а пока его нет — предварительный."""
-    plan = await latest(db, shift_date, FINAL) or await latest(db, shift_date, PRELIMINARY)
+    plan = await working(db, shift_date) or await latest(db, shift_date, PRELIMINARY)
     if plan is None:
         raise plan_not_found()
     return await view(db, plan)

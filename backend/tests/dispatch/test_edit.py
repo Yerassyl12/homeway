@@ -20,7 +20,8 @@ from app.dispatch.engine.edit import (
     started_changes,
     warnings,
 )
-from app.dispatch.engine.model import Driver, Rules
+from app.dispatch.engine.model import Driver, Person, Rules
+from app.dispatch.engine.repair import Repair
 from tests.dispatch.world import MIN, World
 
 A = Action
@@ -376,3 +377,31 @@ def test_nobody_is_ever_lost_or_doubled(seed: int) -> None:
             assert len({pool[s.item][0] for s in t.stops}) == 1
         warnings(b)
     assert done > 20 and all(b.trips[k] == t for k, t in frozen.items())
+
+
+def test_advice_keeps_a_pinned_route_even_when_it_cannot_be_driven_on_time() -> None:
+    """Админ отдал d1 три рейса впритык. Средний отменён — остальные всё равно его."""
+    n = Night(Driver("d1", 4, fixed_trips=1, venues=frozenset({"vB"})), Driver("d2", 4))
+    n.venue("vA", 0, 0)
+    n.venue("vB", 10, 0)
+    for key, minute in (("t1", 100), ("x", 103), ("t2", 106)):
+        n.trip(key, "vA", "d1", n.stop(9, 0, minute))
+    people = {s.item: Person(s.item, t.venue, s.exit_s) for t in n.trips.values() for s in t.stops}
+    del people[n.trips["x"].last]
+
+    def repair(pinned: set[str]) -> Repair:
+        return Repair(
+            routes={"d1": [t.plain() for t in n.trips.values()], "d2": []},
+            uncovered=[],
+            people=people,
+            drivers=n.drivers,
+            now_s=0,
+            travel=n.w.travel(),
+            touched=set(),
+            pinned=pinned,
+        )
+
+    kept = repair({"t1", "t2"}).options()
+    assert all([t.key for t in o.routes["d1"]] == ["t1", "t2"] for o in kept)
+    free = repair(set()).minimal()
+    assert [t.key for t in free.routes["d1"]] != ["t1", "t2"]  # без решения админа — иначе

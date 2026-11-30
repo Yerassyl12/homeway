@@ -1,6 +1,7 @@
 """Полная ночь через API: настоящие дороги и база (uv run pytest -m valhalla tests/dispatch)."""
 
 import time
+from typing import Any
 
 import httpx
 import pytest
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.directory.models import DriverProfile, Employee, Vehicle, Venue
 from app.identity.models import Role, User
+from app.routing.cache import clear
 from app.routing.deps import get_routing
 from app.routing.valhalla import ValhallaProvider
 from app.shifts import rules
@@ -95,10 +97,50 @@ async def test_full_night_through_the_api(
         r = await client.post(f"{API}/recommendations/{advice[0]['id']}/apply", headers=h)
         apply_s = time.perf_counter() - started
 
+        worst = {"открыть": 0.0, "действие": 0.0, "кому отдать": 0.0}
+
+        async def timed(what: str, call: Any) -> Any:
+            started = time.perf_counter()
+            res = await call
+            worst[what] = max(worst[what], time.perf_counter() - started)
+            assert res.status_code == 200, res.text
+            return res.json()
+
+        clear()  # как после перезапуска сервера
+        draft = await timed("открыть", client.post(f"{S}/draft", headers=h))
+        base = f"{API}/drafts/{draft['id']}"
+        for n in range(12):
+            t = [t for t in draft["trips"] if t["state"] == "planned"][n * 9]
+            drivers = await timed(
+                "кому отдать", client.get(f"{base}/trips/{t['id']}/drivers", headers=h)
+            )
+            body: dict[str, Any] = {"revision": draft["revision"]}
+            if n % 2:
+                body |= {"kind": "move", "item_id": t["stops"][0]["item_id"]}
+            else:
+                body |= {"kind": "assign", "trip_id": t["id"]}
+                body["driver_id"] = next(c["driver_id"] for c in drivers if c["possible"])
+            draft = await timed("действие", client.post(f"{base}/changes", headers=h, json=body))
+        draft = await timed(
+            "действие",
+            client.post(f"{base}/undo", headers=h, json={"revision": draft["revision"]}),
+        )
+        confirmed = [w["text"] for w in draft["warnings"] if w["new"]]
+        started = time.perf_counter()
+        done = await client.post(
+            f"{base}/publish",
+            headers=h,
+            json={"revision": draft["revision"], "confirmed": confirmed},
+        )
+        assert done.status_code == 200, done.text
+        publish_s = time.perf_counter() - started
+        print(f"правка: {worst}, публикация {publish_s:.1f} с, изменений {draft['changes']}")
+
     trips = sum(d["trips_count"] for d in plan["drivers"])
     print(
         f"\nплан {build_s:.1f} с, рейсов {trips}, без водителя {len(plan['uncovered'])}; "
         f"рекомендация {advice_s:.1f} с {[a['effects'] for a in advice]}; "
         f"применение {apply_s:.1f} с"
     )
+    assert worst["действие"] <= 2 and worst["кому отдать"] <= 2
     assert r.status_code == 200 and build_s < 60 and advice_s < 5

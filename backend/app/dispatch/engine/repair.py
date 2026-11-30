@@ -37,6 +37,30 @@ class Repair:
     released: dict[Key, Key] = field(default_factory=dict)
     # У кого поменялись время или адрес. None — неизвестно, пересчитать все рейсы.
     touched: set[Key] | None = None
+    # Рейсы, о которых решил админ: водителя, состав и порядок система не меняет.
+    pinned: set[str] = field(default_factory=set)
+    fixed_time: set[str] = field(default_factory=set)  # время на точке задал админ
+
+    def __post_init__(self) -> None:
+        # Админ сказал «всё равно отдать»: такая пара рейсов подряд — не повод отбирать рейс.
+        self.accepted = {
+            (d, a.key, b.key)
+            for d, route in self.routes.items()
+            for a, b in pairwise(sorted(route, key=lambda t: t.arrive_s))
+            if a.key in self.pinned or b.key in self.pinned
+        }
+        self.limit = {
+            d: max(x.fixed_trips, len(self.routes.get(d, [])))
+            if any(t.key in self.pinned for t in self.routes.get(d, []))
+            else x.fixed_trips
+            for d, x in self.drivers.items()
+            if x.fixed_trips is not None
+        }
+        self.owner = {t.key: d for d, route in self.routes.items() for t in route}
+
+    def chosen(self, driver: Key, t: Trip) -> bool:
+        """Этот рейс этому водителю отдал сам админ."""
+        return t.key in self.pinned and self.owner.get(t.key) == driver
 
     def started(self, t: Trip) -> bool:
         return t.arrive_s <= self.now_s
@@ -53,10 +77,12 @@ class Repair:
 
     def allowed(self, driver: Key, route: list[Trip]) -> bool:
         d = self.drivers[driver]
-        if d.fixed_trips is not None and len(route) > d.fixed_trips:
+        if driver in self.limit and len(route) > self.limit[driver]:
             return False
-        return all(may_drive(d, t) for t in route if not self.started(t)) and all(
-            fits(a, b, self.travel, self.rules)
+        return all(
+            may_drive(d, t) or self.chosen(driver, t) for t in route if not self.started(t)
+        ) and all(
+            (driver, a.key, b.key) in self.accepted or fits(a, b, self.travel, self.rules)
             for a, b in pairwise(self.chain(driver, route))
             if not self.started(b)
         )
@@ -86,6 +112,8 @@ class Repair:
         if self.touched is not None and len(left) == len(t.people):
             if not self.touched & set(t.people):
                 return t
+        if t.key in self.pinned:
+            return self._same_order(t, left)
         low, high = t.ready_s - self.rules.window_s, t.arrive_s + self.rules.arrive_before_s
         same = [p for p in left if p.venue == t.venue and low <= p.exit_s]
         same = [p for p in same if p.exit_s <= high + self.rules.window_s][:seats]
@@ -102,6 +130,26 @@ class Repair:
             same.pop()
             new = make_trip(t.key, t.venue, same, self.travel, self.rules)
         return new
+
+    def _same_order(self, t: Trip, people: list[Person]) -> Trip | None:
+        """Рейс админа с новыми временем и адресами: состав и порядок — как он решил."""
+        if not people:
+            return None
+        arrive = min(p.exit_s for p in people) - self.rules.arrive_before_s
+        if t.key in self.fixed_time:
+            arrive = t.arrive_s
+        ready = max(arrive, *(p.exit_s for p in people))
+        now, at, meters, drops = ready + self.rules.boarding_s, t.venue, 0, []
+        for p in people:
+            leg = self.travel.get(at, p.key)
+            if leg is None:
+                return None
+            now += leg[0] + self.rules.drop_s
+            meters += leg[1]
+            drops.append(now)
+            at = p.key
+        keys = tuple(p.key for p in people)
+        return Trip(t.key, t.venue, keys, ready, arrive, tuple(drops), meters)
 
     def minimal(self) -> Option:
         routes: Routes = {k: [] for k in self.drivers}
@@ -122,6 +170,8 @@ class Repair:
                 # Начавшийся рейс остаётся у водителя, даже если тот отмечен «не работает».
                 if driver is not None and self.started(new):
                     routes.setdefault(driver, []).append(new)
+                elif driver in self.drivers and self.chosen(driver, new):
+                    routes[driver].append(new)  # решил админ — не отбираем
                 elif driver in self.drivers and self.allowed(driver, [*routes[driver], new]):
                     routes[driver].append(new)
                 else:
@@ -158,6 +208,8 @@ class Repair:
             for driver, route in [*routes.items(), (None, pool)]:
                 seats = self.drivers[driver].seats if driver in self.drivers else 4
                 for i, t in enumerate(route):
+                    if t.key in self.pinned:
+                        continue
                     if t.venue != p.venue or self.started(t) or len(t.people) >= seats:
                         continue
                     members = [*(self.people[k] for k in t.people), p]
@@ -236,7 +288,7 @@ class Repair:
             if d is None or d.fixed_trips is not None or len(route) - 1 < mine + 1:
                 continue
             for t in route:
-                if self.started(t):
+                if self.started(t) or t.key in self.pinned:
                     continue
                 rest = [x for x in route if x is not t]
                 new = self.with_trip(driver, routes[driver], t)

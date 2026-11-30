@@ -5,6 +5,7 @@ from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -97,6 +98,10 @@ class PlanTrip(Base):
     ready_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     distance_m: Mapped[int] = mapped_column(Integer)
+    # Решил админ: рекомендации не отбирают рейс и не меняют его состав без причины.
+    manual: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
+    # Время на точке задал админ (иначе — за 5 минут до первого выхода).
+    fixed_arrive: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
 
 
 class PlanTripStop(Base):
@@ -110,6 +115,21 @@ class PlanTripStop(Base):
     exit_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     lat: Mapped[float] = mapped_column(Float)
     lon: Mapped[float] = mapped_column(Float)
+
+
+class PlanDraft(Base):
+    """Неопубликованные ручные правки. Одна смена — один черновик."""
+
+    __tablename__ = "plan_drafts"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    shift_date: Mapped[date] = mapped_column(Date, unique=True)
+    base_plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plans.id"))
+    revision: Mapped[int] = mapped_column(Integer)
+    trips: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    history: Mapped[list[Any]] = mapped_column(JSONB)  # действия: название и как отменить
+    updated_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class Recommendation(Base):

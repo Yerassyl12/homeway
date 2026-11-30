@@ -37,6 +37,8 @@ async def due(db: AsyncSession, now: datetime) -> tuple[date, str] | None:
         return None
     if now >= rules.list_deadline(day):
         plan = await service.latest(db, day, service.FINAL)
+        if await service.edits_count(db, day):
+            return None  # админ уже правит план руками — его работу не трогаем
         # Черновик, построенный заранее, в 21:00 пересобираем: список стал окончательным.
         if plan is None or (plan.status == "draft" and plan.built_at < rules.list_deadline(day)):
             return day, service.FINAL

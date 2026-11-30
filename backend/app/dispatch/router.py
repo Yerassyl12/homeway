@@ -2,15 +2,20 @@ import uuid
 
 from fastapi import APIRouter, Request, Response, status
 
-from app.dispatch import recommend, service
+from app.dispatch import drafts, recommend, service
 from app.dispatch.schemas import (
     AssignmentIn,
     AssignmentOut,
+    CandidateOut,
+    ChangeIn,
+    DraftOut,
+    DraftPublishIn,
     MyShiftOut,
     PlanOut,
     PublishIn,
     RecommendationOut,
     TargetIn,
+    UndoIn,
 )
 from app.identity.deps import CompanyAdmin, DbSession, Driver
 from app.identity.router import client_ip
@@ -98,7 +103,12 @@ async def build_preliminary(
 
 @router.post("/shifts/{shift_date}/plans/final", status_code=201)
 async def build_final(
-    shift_date: str, request: Request, db: DbSession, actor: CompanyAdmin, routing: Routing
+    shift_date: str,
+    request: Request,
+    db: DbSession,
+    actor: CompanyAdmin,
+    routing: Routing,
+    discard_edits: bool = False,
 ) -> PlanOut:
     plan = await service.build_final_plan(
         db,
@@ -106,6 +116,7 @@ async def build_final(
         actor=actor,
         shift_date=parse_shift_date(shift_date),
         ip=client_ip(request),
+        discard_edits=discard_edits,
     )
     return await service.view(db, plan)
 
@@ -147,6 +158,74 @@ async def nobody_came(
 ) -> list[RecommendationOut]:
     day = await recommend.nobody_came(db, actor=actor, trip_id=trip_id, ip=client_ip(request))
     return await recommend.list_for(db, CachedRouting(routing), day)
+
+
+@router.post("/shifts/{shift_date}/draft")
+async def open_draft(
+    shift_date: str, db: DbSession, actor: CompanyAdmin, routing: Routing
+) -> DraftOut:
+    """Ручная правка: начать или продолжить начатую."""
+    return await drafts.open_draft(
+        db, CachedRouting(routing), actor=actor, day=parse_shift_date(shift_date)
+    )
+
+
+@router.get("/shifts/{shift_date}/draft")
+async def get_draft(shift_date: str, db: DbSession, _: CompanyAdmin, routing: Routing) -> DraftOut:
+    return await drafts.get(db, CachedRouting(routing), parse_shift_date(shift_date))
+
+
+@router.post("/drafts/{draft_id}/changes")
+async def change_draft(
+    draft_id: uuid.UUID, body: ChangeIn, db: DbSession, actor: CompanyAdmin, routing: Routing
+) -> DraftOut:
+    return await drafts.change(
+        db, CachedRouting(routing), actor=actor, draft_id=draft_id, data=body
+    )
+
+
+@router.post("/drafts/{draft_id}/undo")
+async def undo_draft(
+    draft_id: uuid.UUID, body: UndoIn, db: DbSession, actor: CompanyAdmin, routing: Routing
+) -> DraftOut:
+    return await drafts.undo(
+        db, CachedRouting(routing), actor=actor, draft_id=draft_id, revision=body.revision
+    )
+
+
+@router.get("/drafts/{draft_id}/trips/{trip_id}/drivers")
+async def trip_candidates(
+    draft_id: uuid.UUID, trip_id: str, db: DbSession, _: CompanyAdmin, routing: Routing
+) -> list[CandidateOut]:
+    return await drafts.who_can(db, CachedRouting(routing), draft_id, trip_id)
+
+
+@router.post("/drafts/{draft_id}/publish")
+async def publish_draft(
+    draft_id: uuid.UUID,
+    body: DraftPublishIn,
+    request: Request,
+    db: DbSession,
+    actor: CompanyAdmin,
+    routing: Routing,
+) -> PlanOut:
+    return await drafts.publish(
+        db,
+        CachedRouting(routing),
+        actor=actor,
+        draft_id=draft_id,
+        revision=body.revision,
+        confirmed=body.confirmed,
+        ip=client_ip(request),
+    )
+
+
+@router.delete("/drafts/{draft_id}", status_code=204)
+async def discard_draft(
+    draft_id: uuid.UUID, request: Request, db: DbSession, actor: CompanyAdmin
+) -> Response:
+    await drafts.discard(db, actor=actor, draft_id=draft_id, ip=client_ip(request))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/me/shift/{shift_date}")

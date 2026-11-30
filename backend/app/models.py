@@ -13,6 +13,7 @@ from app.directory.models import (
 from app.dispatch.models import (
     DriverAssignment,
     Plan,
+    PlanDraft,
     PlanDriverCount,
     PlanTrip,
     PlanTripStop,
@@ -35,6 +36,7 @@ __all__ = [
     "NightRequest",
     "NightRequestItem",
     "Plan",
+    "PlanDraft",
     "PlanDriverCount",
     "PlanTrip",
     "PlanTripStop",

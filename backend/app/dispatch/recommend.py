@@ -196,6 +196,8 @@ async def _build(
         rules=Rules(),
         released=released,
         touched=touched,
+        pinned={k for k, row in saved.trips.items() if row.manual},
+        fixed_time={k for k, row in saved.trips.items() if row.fixed_arrive},
     )
     out = []
     options = repair.options()
@@ -261,6 +263,8 @@ def _serialize(
                     "end_at": iso(t.end_s),
                     "distance_m": t.distance_m,
                     "from_trip": t.key if row else None,
+                    "manual": row.manual if row else False,
+                    "fixed_arrive": row.fixed_arrive if row else False,
                     "stops": stops,
                 }
             )
@@ -280,6 +284,7 @@ async def apply(db: AsyncSession, *, actor: User, recommendation_id: uuid.UUID, 
     world = await service.read_world(db, old.shift_date)
     if newest.id != old.id or world.fingerprint != rec.fingerprint:
         raise expired
+    await service.drop_edits(db, old.shift_date, discard=False)
     now = clock.utcnow()
     before = {
         str(t.id): t for t in await db.scalars(select(PlanTrip).where(PlanTrip.plan_id == old.id))
@@ -316,6 +321,8 @@ async def apply(db: AsyncSession, *, actor: User, recommendation_id: uuid.UUID, 
             ready_at=datetime.fromisoformat(t["ready_at"]),
             end_at=datetime.fromisoformat(t["end_at"]),
             distance_m=t["distance_m"],
+            manual=t.get("manual", False),
+            fixed_arrive=t.get("fixed_arrive", False),
         )
         db.add(row)
         await db.flush()
