@@ -10,6 +10,7 @@ dependencies = [
     "fastapi>=0.165.0",
     "geoalchemy2>=0.21.0",
     "httpx>=0.29.0",
+    "ortools>=9.15.6755",
     "pillow>=13.0.0",
     "pillow-heif>=1.9.0",
     "pydantic-settings>=2.16.3",
@@ -59,3 +60,7 @@ addopts = "-m 'not valhalla'"
 markers = [
     "valhalla: проверки на настоящем сервере маршрутов (пропускаются, если он не запущен)",
 ]
+
+[[tool.mypy.overrides]]
+module = "ortools.*"  # у OR-Tools нет аннотаций типов
+ignore_missing_imports = true
