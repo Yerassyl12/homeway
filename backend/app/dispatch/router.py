@@ -2,13 +2,14 @@ import uuid
 
 from fastapi import APIRouter, Request, Response, status
 
-from app.dispatch import service
+from app.dispatch import recommend, service
 from app.dispatch.schemas import (
     AssignmentIn,
     AssignmentOut,
     MyShiftOut,
     PlanOut,
     PublishIn,
+    RecommendationOut,
     TargetIn,
 )
 from app.identity.deps import CompanyAdmin, DbSession, Driver
@@ -120,6 +121,31 @@ async def publish(
     return await service.publish(
         db, actor=actor, plan_id=plan_id, force=body.force, ip=client_ip(request)
     )
+
+
+@router.get("/shifts/{shift_date}/recommendations")
+async def recommendations(
+    shift_date: str, db: DbSession, _: CompanyAdmin, routing: Routing
+) -> list[RecommendationOut]:
+    """Варианты исправления опубликованного плана; пусто — план соответствует заявкам."""
+    return await recommend.list_for(db, routing, parse_shift_date(shift_date))
+
+
+@router.post("/recommendations/{recommendation_id}/apply")
+async def apply_recommendation(
+    recommendation_id: uuid.UUID, request: Request, db: DbSession, actor: CompanyAdmin
+) -> PlanOut:
+    return await recommend.apply(
+        db, actor=actor, recommendation_id=recommendation_id, ip=client_ip(request)
+    )
+
+
+@router.post("/plan-trips/{trip_id}/nobody-came")
+async def nobody_came(
+    trip_id: uuid.UUID, request: Request, db: DbSession, actor: CompanyAdmin, routing: Routing
+) -> list[RecommendationOut]:
+    day = await recommend.nobody_came(db, actor=actor, trip_id=trip_id, ip=client_ip(request))
+    return await recommend.list_for(db, routing, day)
 
 
 @router.get("/me/shift/{shift_date}")

@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -105,3 +106,22 @@ class PlanTripStop(Base):
     seq: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
     item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("night_request_items.id"), index=True)
     eta: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # По каким данным построено: изменились — рейс пересчитывается.
+    exit_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+
+
+class Recommendation(Base):
+    """Вариант исправления опубликованного плана. Живёт, пока заявки снова не изменились."""
+
+    __tablename__ = "recommendations"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plans.id"), index=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    seq: Mapped[int] = mapped_column(SmallInteger)
+    title: Mapped[str] = mapped_column(String(100))
+    effects: Mapped[list[Any]] = mapped_column(JSONB)
+    trips: Mapped[list[Any]] = mapped_column(JSONB)
+    built_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

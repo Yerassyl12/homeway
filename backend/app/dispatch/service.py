@@ -110,7 +110,7 @@ async def put_assignment(
         DriverPreferredVenue(driver_id=driver_id, venue_id=v)
         for v in wanted - set(before.venue_ids)
     )
-    await _log(
+    await log(
         db,
         actor,
         "driver.assigned",
@@ -130,7 +130,7 @@ async def delete_assignment(
     row = await db.get(DriverAssignment, driver_id)
     if row is not None:
         await db.delete(row)
-        await _log(db, actor, "driver.unassigned", "driver", driver_id, {}, ip)
+        await log(db, actor, "driver.unassigned", "driver", driver_id, {}, ip)
         await db.commit()
     return await get_assignment(db, driver_id)
 
@@ -155,11 +155,11 @@ async def set_target(
     else:
         row.trips = trips
     payload = {"shift_date": shift_date.isoformat(), "trips": trips}
-    await _log(db, actor, "shift.driver_target", "driver", driver_id, payload, ip)
+    await log(db, actor, "shift.driver_target", "driver", driver_id, payload, ip)
     await db.commit()
 
 
-async def _log(
+async def log(
     db: AsyncSession,
     actor: User | None,
     action: str,
@@ -264,7 +264,7 @@ async def read_world(db: AsyncSession, shift_date: date) -> World:
     return World(data, drivers, targets, expected, names, digest.hexdigest())
 
 
-async def _lock(db: AsyncSession, shift_date: date) -> None:
+async def lock(db: AsyncSession, shift_date: date) -> None:
     """Один план смены строится в один момент (лок держится до конца транзакции)."""
     got = await db.scalar(
         text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": shift_date.toordinal()}
@@ -273,7 +273,7 @@ async def _lock(db: AsyncSession, shift_date: date) -> None:
         raise conflict("plan_building", "План этой смены уже строится — подождите минуту")
 
 
-async def _new_plan(
+async def new_plan(
     db: AsyncSession, shift_date: date, kind: str, plan_status: str, fingerprint: str
 ) -> Plan:
     last = await latest(db, shift_date, kind)
@@ -291,7 +291,7 @@ async def _new_plan(
     return plan
 
 
-def _readable(warnings: Iterable[str], names: dict[str, str]) -> list[str]:
+def readable(warnings: Iterable[str], names: dict[str, str]) -> list[str]:
     out = []
     for w in warnings:
         for key, name in names.items():
@@ -308,6 +308,11 @@ async def _incomplete(db: AsyncSession, shift_date: date) -> list[str]:
     ]
 
 
+async def venue_point(db: AsyncSession, venue_id: uuid.UUID) -> Point:
+    v = await db.get_one(Venue, venue_id)
+    return Point(lat=v.pickup_lat, lon=v.pickup_lon)
+
+
 # --- Построение ---------------------------------------------------------------------------
 
 
@@ -319,7 +324,7 @@ async def build_preliminary(
     shift_date: date,
     ip: str | None = None,
 ) -> Plan:
-    await _lock(db, shift_date)
+    await lock(db, shift_date)
     if await latest(db, shift_date, FINAL, "published"):
         raise conflict("already_published", "Окончательный план уже опубликован")
     world = await read_world(db, shift_date)
@@ -329,10 +334,10 @@ async def build_preliminary(
         points[v.id] = Point(lat=v.pickup_lat, lon=v.pickup_lon)
     await load(routing, travel, points, [d.key for d in world.drivers], list(world.expected))
     result = preliminary(world.expected, world.drivers, travel)
-    plan = await _new_plan(db, shift_date, PRELIMINARY, "published", world.fingerprint)
+    plan = await new_plan(db, shift_date, PRELIMINARY, "published", world.fingerprint)
     plan.published_at = plan.built_at
     plan.warnings = [
-        *_readable(result.warnings, world.names),
+        *readable(result.warnings, world.names),
         *await _incomplete(db, shift_date),
     ]
     for driver, venues in result.venues.items():
@@ -341,7 +346,7 @@ async def build_preliminary(
             for v, n in venues.items()
         )
     payload: dict[str, object] = {"shift_date": shift_date.isoformat(), "version": plan.version}
-    await _log(db, actor, "plan.preliminary_built", "plan", plan.id, payload, ip)
+    await log(db, actor, "plan.preliminary_built", "plan", plan.id, payload, ip)
     await db.commit()
     return plan
 
@@ -354,7 +359,7 @@ async def build_final_plan(
     shift_date: date,
     ip: str | None = None,
 ) -> Plan:
-    await _lock(db, shift_date)
+    await lock(db, shift_date)
     world = await read_world(db, shift_date)
     start = shift_start(shift_date)
     points: dict[Key, Point] = {d.driver_id: d.home for d in world.data.drivers}
@@ -376,30 +381,36 @@ async def build_final_plan(
         shift_end_s=int((end - start).total_seconds()),
         time_limit_s=get_settings().dispatch_solver_seconds,
     )
-    plan = await _new_plan(db, shift_date, FINAL, "draft", world.fingerprint)
+    plan = await new_plan(db, shift_date, FINAL, "draft", world.fingerprint)
     plan.warnings = [
-        *_readable(built.assignment.warnings, world.names),
+        *readable(built.assignment.warnings, world.names),
         *(
             f"{item_names[str(k)]}: до адреса нет дороги — поправьте точку на карте"
             for k in built.grouping.unreachable
         ),
         *await _incomplete(db, shift_date),
     ]
-    await _save_trips(db, plan, built, start, world.names)
+    await _save_trips(db, plan, built, start, world.names, world.data)
     payload: dict[str, object] = {
         "shift_date": shift_date.isoformat(),
         "version": plan.version,
         "trips": len(built.grouping.trips),
         "uncovered": len(built.assignment.uncovered),
     }
-    await _log(db, actor, "plan.final_built", "plan", plan.id, payload, ip)
+    await log(db, actor, "plan.final_built", "plan", plan.id, payload, ip)
     await db.commit()
     return plan
 
 
 async def _save_trips(
-    db: AsyncSession, plan: Plan, built: FinalPlan, start: datetime, names: dict[str, str]
+    db: AsyncSession,
+    plan: Plan,
+    built: FinalPlan,
+    start: datetime,
+    names: dict[str, str],
+    data: ShiftInputOut,
 ) -> None:
+    people = {p.item_id: p for v in data.venues for p in v.people}
     routes: list[tuple[Any, list[Trip]]] = [
         *built.assignment.routes.items(),
         (None, built.assignment.uncovered),
@@ -412,7 +423,7 @@ async def _save_trips(
                 venue_id=t.venue,
                 driver_id=driver_id,
                 seq=seq,
-                label=_readable([t.key], names)[0],
+                label=readable([t.key], names)[0],
                 arrive_at=start + timedelta(seconds=t.arrive_s),
                 ready_at=start + timedelta(seconds=t.ready_s),
                 end_at=start + timedelta(seconds=t.end_s),
@@ -422,7 +433,13 @@ async def _save_trips(
             await db.flush()
             db.add_all(
                 PlanTripStop(
-                    trip_id=row.id, seq=i, item_id=item, eta=start + timedelta(seconds=eta)
+                    trip_id=row.id,
+                    seq=i,
+                    item_id=item,
+                    eta=start + timedelta(seconds=eta),
+                    exit_at=people[item].exit_at,
+                    lat=people[item].point.lat,
+                    lon=people[item].point.lon,
                 )
                 for i, (item, eta) in enumerate(zip(t.people, t.drop_s, strict=True), start=1)
             )
@@ -434,7 +451,7 @@ async def publish(
     plan = await db.get(Plan, plan_id, populate_existing=True)
     if plan is None or plan.kind != FINAL:
         raise plan_not_found()
-    await _lock(db, plan.shift_date)
+    await lock(db, plan.shift_date)
     newest = await latest(db, plan.shift_date, FINAL)
     if newest is None or newest.id != plan.id:
         raise conflict("plan_replaced", "Есть более новый план — откройте его")
@@ -447,7 +464,7 @@ async def publish(
             )
         plan.status, plan.published_at, plan.published_by = "published", clock.utcnow(), actor.id
         payload: dict[str, object] = {"version": plan.version, "force": force}
-        await _log(db, actor, "plan.published", "plan", plan.id, payload, ip)
+        await log(db, actor, "plan.published", "plan", plan.id, payload, ip)
         await db.commit()
     return await view(db, plan)
 

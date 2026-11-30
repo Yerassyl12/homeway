@@ -16,6 +16,7 @@ from app.dispatch.models import (
     PlanDriverCount,
     PlanTrip,
     PlanTripStop,
+    Recommendation,
     ShiftDriverTarget,
 )
 from app.identity.models import LoginAttempt, RefreshToken, User
@@ -37,6 +38,7 @@ __all__ = [
     "PlanDriverCount",
     "PlanTrip",
     "PlanTripStop",
+    "Recommendation",
     "RefreshToken",
     "RoadClosure",
     "ShiftDriverTarget",

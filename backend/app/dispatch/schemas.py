@@ -90,6 +90,13 @@ class PublishIn(Input):
     force: bool = False
 
 
+class RecommendationOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    effects: list[str]
+    uncovered: int
+
+
 class MyShiftOut(BaseModel):
     """Смена водителя: до публикации — только число рейсов, после — рейсы с адресами."""
 

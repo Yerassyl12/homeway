@@ -1,9 +1,9 @@
 """Входные и выходные типы алгоритма. Время — целые секунды от произвольного начала смены."""
 
-from collections.abc import Hashable
 from dataclasses import dataclass, field
+from typing import Any
 
-Key = Hashable
+Key = Any  # любой хешируемый ключ: UUID из базы или строка в тестах
 
 
 class Travel:
