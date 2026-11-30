@@ -36,9 +36,9 @@ def counts(plan) -> dict[str, int]:  # type: ignore[no-untyped-def]
     return {str(k): len(v) for k, v in plan.routes.items()}
 
 
-def test_next_point_exactly_when_he_gets_there_but_never_late() -> None:
-    # Конец в 325, обратно 10 минут → следующая точка с 335-й минуты.
-    for start, covered in [(335, 2), (334, 1)]:
+def test_five_minutes_spare_is_mandatory() -> None:
+    # Конец в 325, обратно 10 минут, запас 5 → следующая точка с 340-й минуты.
+    for start, covered in [(340, 2), (339, 1)]:
         w = city()
         trips = [trip(w, "t1", "A", 300), trip(w, "t2", "A", start)]
         plan = solve(trips, [Driver("d1", 4)], w)
@@ -49,8 +49,8 @@ def test_next_point_exactly_when_he_gets_there_but_never_late() -> None:
 
 def test_15_minutes_spare_is_preferred_when_possible() -> None:
     w = city()
-    trips = [trip(w, "t1", "A", 300), trip(w, "t2", "A", 301), trip(w, "t3", "A", 336)]
-    trips += [trip(w, "t4", "A", 352)]
+    trips = [trip(w, "t1", "A", 300), trip(w, "t2", "A", 301), trip(w, "t3", "A", 341)]
+    trips += [trip(w, "t4", "A", 357)]
     plan = solve(trips, [Driver("d1", 4), Driver("d2", 4)], w)
     assert plan.uncovered == []
 

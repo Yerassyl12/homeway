@@ -46,7 +46,9 @@ class Repair:
         if driver not in self.released:
             return route
         venue = self.released[driver]
-        here = Trip("", venue, (venue,), 0, self.now_s - 1, (self.now_s,), 0)
+        # Освободился сейчас — запас между рейсами ему не нужен.
+        free_s = self.now_s - self.rules.min_buffer_s
+        here = Trip("", venue, (venue,), 0, self.now_s - 1, (free_s,), 0)
         return sorted([*route, here], key=lambda t: t.arrive_s)
 
     def allowed(self, driver: Key, route: list[Trip]) -> bool:

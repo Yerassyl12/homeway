@@ -50,7 +50,8 @@ class Rules:
     arrive_before_s: int = 5 * 60
     boarding_s: int = 5 * 60
     drop_s: int = 60
-    buffer_s: int = 15 * 60  # желательный запас перед следующим рейсом (мягко)
+    min_buffer_s: int = 5 * 60  # запас перед следующим рейсом — обязательный
+    buffer_s: int = 15 * 60  # … и желательный (мягко)
     cycle_s: int = 60 * 60  # от прибытия на точку до прибытия на следующую
     small_car: int = 4
     big_car: int = 6

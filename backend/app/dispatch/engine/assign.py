@@ -1,7 +1,7 @@
 """Рейсы → водители (OR-Tools Routing).
 
 Время каждого рейса известно заранее, поэтому «успевает» — это допустимость пары рейсов подряд:
-конец i + дорога до заведения j ≤ время на точке j. Жёстко: вовремя, места, закреплённые заведения,
+конец i + дорога до j + 5 минут ≤ время на точке j. Жёстко: вовремя, места, закреплённые заведения,
 не больше числа рейсов, указанного админом. Своих пределов (число рейсов, конец смены) у системы
 нет. Остальное — штрафы по важности, в том числе желательный запас 15 минут между рейсами.
 """
@@ -47,7 +47,7 @@ def empty_drive(driver: Driver, route: list[Trip], travel: Travel) -> tuple[int,
 
 def fits(a: Trip, b: Trip, travel: Travel, rules: Rules) -> bool:
     drive = travel.get(a.last, b.venue)
-    return drive is not None and a.end_s + drive[0] <= b.arrive_s
+    return drive is not None and a.end_s + drive[0] + rules.min_buffer_s <= b.arrive_s
 
 
 def shortage(a: Trip, b: Trip, travel: Travel, rules: Rules) -> int:
