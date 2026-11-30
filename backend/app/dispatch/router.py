@@ -14,6 +14,7 @@ from app.dispatch.schemas import (
 )
 from app.identity.deps import CompanyAdmin, DbSession, Driver
 from app.identity.router import client_ip
+from app.routing.cache import CachedRouting
 from app.routing.deps import Routing
 from app.shifts.service import parse_shift_date
 
@@ -87,7 +88,7 @@ async def build_preliminary(
 ) -> PlanOut:
     plan = await service.build_preliminary(
         db,
-        routing,
+        CachedRouting(routing),
         actor=actor,
         shift_date=parse_shift_date(shift_date),
         ip=client_ip(request),
@@ -101,7 +102,7 @@ async def build_final(
 ) -> PlanOut:
     plan = await service.build_final_plan(
         db,
-        routing,
+        CachedRouting(routing),
         actor=actor,
         shift_date=parse_shift_date(shift_date),
         ip=client_ip(request),
@@ -128,7 +129,7 @@ async def recommendations(
     shift_date: str, db: DbSession, _: CompanyAdmin, routing: Routing
 ) -> list[RecommendationOut]:
     """Варианты исправления опубликованного плана; пусто — план соответствует заявкам."""
-    return await recommend.list_for(db, routing, parse_shift_date(shift_date))
+    return await recommend.list_for(db, CachedRouting(routing), parse_shift_date(shift_date))
 
 
 @router.post("/recommendations/{recommendation_id}/apply")
@@ -145,7 +146,7 @@ async def nobody_came(
     trip_id: uuid.UUID, request: Request, db: DbSession, actor: CompanyAdmin, routing: Routing
 ) -> list[RecommendationOut]:
     day = await recommend.nobody_came(db, actor=actor, trip_id=trip_id, ip=client_ip(request))
-    return await recommend.list_for(db, routing, day)
+    return await recommend.list_for(db, CachedRouting(routing), day)
 
 
 @router.get("/me/shift/{shift_date}")

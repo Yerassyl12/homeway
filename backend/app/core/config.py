@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     routing_duration_factor: float = 1.1
     routing_timeout_s: float = 60.0
 
+    dispatch_autorun: bool = True  # планы в 18:00 и 21:00 строятся сами
     dispatch_solver_seconds: int = 20  # сколько OR-Tools улучшает план
 
     # Смена (время Алматы, «ЧЧ:ММ»). Смена — календарная дата; время до полудня — следующий день.

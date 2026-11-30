@@ -12,6 +12,7 @@ from app.directory.drivers_router import router as drivers_router
 from app.directory.employees_router import router as employees_router
 from app.directory.venues_router import router as venues_router
 from app.dispatch.router import router as dispatch_router
+from app.dispatch.scheduler import lifespan
 from app.geo.router import router as geo_router
 from app.identity.router import router as auth_router
 from app.identity.users_router import router as users_router
@@ -37,7 +38,7 @@ async def health(
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="HomeWay API", version="0.1.0")
+    app = FastAPI(title="HomeWay API", version="0.1.0", lifespan=lifespan)
     register_error_handlers(app)
     app.include_router(health_router, prefix=API_PREFIX)
     app.include_router(auth_router, prefix=API_PREFIX)
