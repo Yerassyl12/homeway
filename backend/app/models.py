@@ -23,10 +23,12 @@ from app.dispatch.models import (
 from app.identity.models import LoginAttempt, RefreshToken, User
 from app.routing.closures_models import RoadClosure
 from app.shifts.models import DriverShiftAbsence, NightRequest, NightRequestItem
+from app.trips.models import CompanySettings, PlanAck, TripEvent, TripRun, TripRunPerson
 
 __all__ = [
     "AuditEvent",
     "Base",
+    "CompanySettings",
     "DriverAssignment",
     "DriverPreferredVenue",
     "DriverProfile",
@@ -36,6 +38,7 @@ __all__ = [
     "NightRequest",
     "NightRequestItem",
     "Plan",
+    "PlanAck",
     "PlanDraft",
     "PlanDriverCount",
     "PlanTrip",
@@ -44,6 +47,9 @@ __all__ = [
     "RefreshToken",
     "RoadClosure",
     "ShiftDriverTarget",
+    "TripEvent",
+    "TripRun",
+    "TripRunPerson",
     "User",
     "Vehicle",
     "Venue",

@@ -44,6 +44,7 @@ class ETrip:
     distance_m: int
     manual: bool = False  # решил админ
     fixed_arrive: bool = False  # время на точке задал админ
+    run: str = ""  # постоянный номер рейса
 
     @property
     def end_s(self) -> int:
@@ -92,12 +93,22 @@ class Board:
     now_s: int
     travel: Travel
     rules: Rules = field(default_factory=Rules)
+    steps: dict[str, str] = field(default_factory=dict)  # номер рейса → шаг водителя
+
+    def started(self, t: ETrip) -> bool:
+        """По нажатиям водителя, а пока их нет — по времени плана."""
+        return t.run in self.steps or t.arrive_s <= self.now_s
+
+    def finished(self, t: ETrip) -> bool:
+        step = self.steps.get(t.run)
+        return step in ("done", "cancelled") if step else t.end_s <= self.now_s
 
 
 @dataclass(frozen=True)
 class Warn:
     text: str
     trips: tuple[str, ...] = ()
+    live: bool = False  # важно только в момент публикации, в план не записывается
 
 
 def hhmm(seconds: int, start_minute: int = 18 * 60) -> str:
@@ -140,7 +151,7 @@ def _trip(b: Board, key: str | None) -> ETrip:
     t = b.trips.get(key or "")
     if t is None:
         raise EditError("trip_not_found", "Этого рейса уже нет")
-    if t.end_s <= b.now_s:
+    if b.finished(t):
         raise EditError("trip_finished", f"Рейс {t.label} уже закончился, его нельзя изменить")
     return t
 
@@ -266,6 +277,7 @@ def _add(b: Board, a: Action, trips: Trips, key: str) -> None:
         distance_m=0,
         manual=True,
         fixed_arrive=a.arrive_s is not None,
+        run=key,
     )
     t = retime(blank, ordered, b.travel, b.rules)
     if t.end_s <= b.now_s:
@@ -304,7 +316,7 @@ def warnings(b: Board) -> list[Warn]:
         if t.driver is None:
             out.append(Warn(f"Рейс {t.label} остался без водителя", (t.key,)))
         elif t.driver not in b.drivers:
-            if t.arrive_s > b.now_s:
+            if not b.started(t):
                 name = b.names.get(t.driver, "Водитель")
                 out.append(Warn(f"{name} не работает, но у него рейс {t.label}", (t.key,)))
         else:
@@ -383,13 +395,23 @@ def changes(before: Trips, after: Trips, names: dict[str, str]) -> list[str]:
     return out
 
 
-def started_changes(before: Trips, after: Trips, now_s: int) -> list[Warn]:
+def started_changes(before: Trips, after: Trips, b: Board) -> list[Warn]:
     out = []
     for key in touched(before, after):
         t = before.get(key) or after.get(key)
-        if t is not None and t.arrive_s <= now_s:
+        if t is not None and b.steps.get(t.run) == "driving":
             out.append(
-                Warn(f"Рейс {t.label} уже начался — предупредите водителя по телефону", (key,))
+                Warn(
+                    f"Рейс {t.label}: люди уже в машине — предупредите водителя по телефону",
+                    (key,),
+                    True,
+                )
+            )
+        elif t is not None and b.started(t):
+            out.append(
+                Warn(
+                    f"Рейс {t.label} уже начался — предупредите водителя по телефону", (key,), True
+                )
             )
     return out
 
@@ -399,13 +421,13 @@ def refresh(b: Board, base: Trips, current: dict[str, tuple[str, Stop]]) -> Trip
 
     Начавшийся рейс едет по прежним данным. Законченный опубликованный — всегда как был.
     """
-    done = {k: t for k, t in base.items() if t.end_s <= b.now_s}
+    done = {k: t for k, t in base.items() if b.finished(t)}
     gone = {s.item for t in done.values() for s in t.stops}
     trips: Trips = {}
     for key, t in b.trips.items():
         if key in done:
             continue
-        started = t.arrive_s <= b.now_s
+        started = b.started(t)
         stops = tuple(
             s if started else current[s.item][1]
             for s in t.stops

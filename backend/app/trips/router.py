@@ -1,0 +1,98 @@
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response, UploadFile
+
+from app.core.storage import Storage, get_storage
+from app.directory.photos import MAX_BYTES
+from app.identity.deps import CompanyAdmin, DbSession, Driver, current_user
+from app.identity.models import User
+from app.identity.router import client_ip
+from app.routing.cache import CachedRouting
+from app.routing.deps import Routing
+from app.shifts.service import parse_shift_date
+from app.trips import service
+from app.trips.schemas import (
+    AckIn,
+    ContactIn,
+    ContactOut,
+    EventOut,
+    EventsIn,
+    LiveOut,
+    MyShiftOut,
+    StepIn,
+)
+
+router = APIRouter(tags=["trips"])
+
+StorageDep = Annotated[Storage, Depends(get_storage)]
+AnyUser = Annotated[User, Depends(current_user)]
+
+
+@router.get("/me/shift/{shift_date}")
+async def my_shift(shift_date: str, db: DbSession, driver: Driver) -> MyShiftOut:
+    """Водителю: число рейсов (с 18:00) и, после публикации, рейсы с адресами и шагами."""
+    return await service.my_shift(db, driver=driver, day=parse_shift_date(shift_date))
+
+
+@router.post("/me/trip-events")
+async def trip_events(
+    body: EventsIn, request: Request, db: DbSession, driver: Driver
+) -> list[EventOut]:
+    return await service.events(db, driver=driver, data=body, ip=client_ip(request))
+
+
+@router.put("/me/runs/{run_id}/photo", status_code=204)
+async def put_photo(
+    run_id: uuid.UUID, photo: UploadFile, db: DbSession, driver: Driver, storage: StorageDep
+) -> Response:
+    data = await photo.read(MAX_BYTES + 1)
+    await service.save_photo(db, driver=driver, run_id=run_id, data=data, storage=storage)
+    return Response(status_code=204)
+
+
+@router.post("/me/plan-acks", status_code=204)
+async def plan_ack(body: AckIn, db: DbSession, driver: Driver) -> Response:
+    await service.ack(db, driver=driver, day=body.shift_date, plan_id=body.plan_id)
+    return Response(status_code=204)
+
+
+@router.get("/shifts/{shift_date}/live")
+async def live(shift_date: str, db: DbSession, _: CompanyAdmin, routing: Routing) -> LiveOut:
+    return await service.live(db, CachedRouting(routing), parse_shift_date(shift_date))
+
+
+@router.post("/plan-trips/{trip_id}/step", status_code=204)
+async def admin_step(
+    trip_id: uuid.UUID, body: StepIn, request: Request, db: DbSession, actor: CompanyAdmin
+) -> Response:
+    await service.admin_step(db, actor=actor, trip_id=trip_id, data=body, ip=client_ip(request))
+    return Response(status_code=204)
+
+
+@router.post("/runs/{run_id}/resolve-stop", status_code=204)
+async def resolve_stop(
+    run_id: uuid.UUID, request: Request, db: DbSession, actor: CompanyAdmin
+) -> Response:
+    await service.resolve_stop(db, actor=actor, run_id=run_id, ip=client_ip(request))
+    return Response(status_code=204)
+
+
+@router.get("/runs/{run_id}/photo")
+async def get_photo(
+    run_id: uuid.UUID, db: DbSession, user: AnyUser, storage: StorageDep
+) -> Response:
+    data = await service.read_photo(db, user=user, run_id=run_id, storage=storage)
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/company/contact")
+async def get_contact(db: DbSession, _: AnyUser) -> ContactOut:
+    return await service.get_contact(db)
+
+
+@router.put("/company/contact")
+async def put_contact(
+    body: ContactIn, request: Request, db: DbSession, actor: CompanyAdmin
+) -> ContactOut:
+    return await service.put_contact(db, actor=actor, phone=body.phone, ip=client_ip(request))

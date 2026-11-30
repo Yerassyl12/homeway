@@ -41,6 +41,8 @@ class Repair:
     pinned: set[str] = field(default_factory=set)
     fixed_time: set[str] = field(default_factory=set)  # время на точке задал админ
 
+    begun: set[str] = field(default_factory=set)  # водитель уже нажал «Еду на точку»
+
     def __post_init__(self) -> None:
         # Админ сказал «всё равно отдать»: такая пара рейсов подряд — не повод отбирать рейс.
         self.accepted = {
@@ -63,7 +65,7 @@ class Repair:
         return t.key in self.pinned and self.owner.get(t.key) == driver
 
     def started(self, t: Trip) -> bool:
-        return t.arrive_s <= self.now_s
+        return t.key in self.begun or t.arrive_s <= self.now_s
 
     def chain(self, driver: Key, route: list[Trip]) -> list[Trip]:
         """Маршрут для проверки «успевает»: с учётом места, где водитель освободился."""

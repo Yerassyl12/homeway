@@ -163,3 +163,15 @@ def test_random_changes_keep_every_hard_rule(seed: int) -> None:
     r = Repair(base.routes, base.uncovered, people, {d.key: d for d in drivers}, now, t)
     for o in r.options():
         check(r, o)
+
+
+def test_trip_the_driver_has_already_pressed_stays_his() -> None:
+    """Выехал раньше плана, потом отмечен «не работает» — начатый рейс у него не отбираем."""
+    w, people, routes = one_venue()
+    first = routes["samat"][0]
+    for begun in (set(), {first.key}):
+        r = repair(w, people, routes, now=0)
+        r.begun = begun
+        del r.drivers["samat"]
+        kept = [t.key for t in r.minimal().routes.get("samat", [])]
+        assert kept == ([first.key] if begun else [])

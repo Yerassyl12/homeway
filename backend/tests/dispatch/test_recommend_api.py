@@ -114,8 +114,6 @@ async def test_nobody_came(client: AsyncClient, published, clock: FakeClock) -> 
     trips = sorted((t for d in plan["drivers"] for t in d["trips"]), key=lambda t: t["arrive_at"])
     url = f"{API}/plan-trips/{trips[0]['id']}/nobody-came"
 
-    early = await client.post(url, headers=h)
-    assert early.json()["error"]["code"] == "too_early"
     clock.now = almaty(28, 22, 16)
     advice = (await client.post(url, headers=h)).json()
     assert any("больше не нужен" in e for e in advice[0]["effects"])

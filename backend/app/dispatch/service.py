@@ -35,7 +35,6 @@ from app.dispatch.models import (
 from app.dispatch.schemas import (
     AssignmentIn,
     AssignmentOut,
-    MyShiftOut,
     PlanDriverOut,
     PlanOut,
     StopOut,
@@ -48,6 +47,8 @@ from app.routing.provider import RoutingProvider
 from app.shifts import company_service, rules
 from app.shifts.models import NightRequest, NightRequestItem
 from app.shifts.schemas import ShiftInputOut
+from app.trips.state import any_started
+from app.trips.sync import sync
 
 PRELIMINARY, FINAL = "preliminary", "final"
 
@@ -239,6 +240,8 @@ async def is_running(db: AsyncSession, shift_date: date) -> bool:
     plan = await latest(db, shift_date, FINAL, "published")
     if plan is None:
         return False
+    if await any_started(db, shift_date):
+        return True
     first = await db.scalar(select(func.min(PlanTrip.arrive_at)).where(PlanTrip.plan_id == plan.id))
     return first is not None and first <= clock.utcnow()
 
@@ -538,6 +541,7 @@ async def publish(
             )
         plan.status, plan.published_at, plan.published_by = "published", clock.utcnow(), actor.id
         payload: dict[str, object] = {"version": plan.version, "force": force}
+        await sync(db, plan)
         await log(db, actor, "plan.published", "plan", plan.id, payload, ip)
         await db.commit()
     return await view(db, plan)
@@ -650,20 +654,3 @@ async def current(db: AsyncSession, shift_date: date) -> PlanOut:
     if plan is None:
         raise plan_not_found()
     return await view(db, plan)
-
-
-async def my_shift(db: AsyncSession, *, driver: User, shift_date: date) -> MyShiftOut:
-    plan = await latest(db, shift_date, FINAL, "published")
-    if plan is None:
-        count = (await promised(db, shift_date)).get(driver.id)
-        return MyShiftOut(
-            shift_date=shift_date, trips_count=count, published=False, version=None, trips=[]
-        )
-    trips = await trips_out(db, plan.id, driver.id)
-    return MyShiftOut(
-        shift_date=shift_date,
-        trips_count=len(trips),
-        published=True,
-        version=plan.version,
-        trips=trips,
-    )

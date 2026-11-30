@@ -90,6 +90,8 @@ class PlanTrip(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plans.id"), index=True)
+    # Постоянный номер рейса: один во всех версиях плана, к нему привязаны шаги и фото.
+    run_id: Mapped[uuid.UUID] = mapped_column(index=True, default=uuid.uuid4)
     venue_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("venues.id"))
     driver_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     seq: Mapped[int] = mapped_column(SmallInteger)  # номер рейса у водителя

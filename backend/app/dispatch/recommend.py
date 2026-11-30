@@ -19,7 +19,9 @@ from app.dispatch.schemas import PlanOut, RecommendationOut
 from app.geo.schemas import Point
 from app.identity.models import User
 from app.routing.provider import RoutingProvider
-from app.shifts.models import NightRequestItem
+from app.trips import runs
+from app.trips.state import steps_of
+from app.trips.sync import sync
 
 FRESH = timedelta(seconds=60)
 
@@ -60,6 +62,11 @@ async def _saved(db: AsyncSession, plan: Plan, start: datetime) -> Saved:
     }
     by_item = {s.item_id: s for group in stops.values() for s in group}
     return Saved({str(t.id): t for t in rows}, engine, by_item)
+
+
+async def _begun(db: AsyncSession, saved: Saved) -> set[str]:
+    steps = await steps_of(db, [row.run_id for row in saved.trips.values()])
+    return {key for key, row in saved.trips.items() if row.run_id in steps}
 
 
 async def _published(db: AsyncSession, shift_date: date) -> Plan:
@@ -122,6 +129,7 @@ async def _build(
 ) -> list[Recommendation]:
     start = service.shift_start(plan.shift_date)
     saved = await _saved(db, plan, start)
+    begun = await _begun(db, saved)
     now_s = int((now - start).total_seconds())
 
     people: dict[Key, Person] = {}
@@ -150,7 +158,7 @@ async def _build(
         if row.venue_id not in points:
             points[row.venue_id] = await service.venue_point(db, row.venue_id)
     for key, t in saved.engine.items():
-        if saved.trips[key].arrive_at <= now:
+        if key in begun or saved.trips[key].arrive_at <= now:
             touched -= set(t.people)  # начавшийся рейс едет по старым данным
             for k in t.people:
                 if k in people:
@@ -196,6 +204,7 @@ async def _build(
         rules=Rules(),
         released=released,
         touched=touched,
+        begun=begun,
         pinned={k for k, row in saved.trips.items() if row.manual},
         fixed_time={k for k, row in saved.trips.items() if row.fixed_arrive},
     )
@@ -211,7 +220,7 @@ async def _build(
             seq=seq,
             title="Водители не теряют рейсы" if keeps else "Минимум изменений",
             effects=notes or ["Рейсы и водители те же"],
-            trips=_serialize(option, saved, people, points, start, names, now),
+            trips=_serialize(option, saved, people, points, start, names, now, begun),
             built_at=now,
         )
         db.add(rec)
@@ -228,6 +237,7 @@ def _serialize(
     start: datetime,
     names: dict[str, str],
     now: datetime,
+    begun: set[str],
 ) -> list[dict[str, Any]]:
     def iso(seconds: int) -> str:
         return (start + timedelta(seconds=seconds)).isoformat()
@@ -236,7 +246,7 @@ def _serialize(
     for driver, trips in [*option.routes.items(), (None, option.uncovered)]:
         for seq, t in enumerate(trips, start=1):
             row = saved.trips.get(t.key)
-            started = row is not None and row.arrive_at <= now
+            started = row is not None and (t.key in begun or row.arrive_at <= now)
             stops = []
             for k, eta in zip(t.people, t.drop_s, strict=True):
                 old = saved.stops.get(k)
@@ -263,6 +273,8 @@ def _serialize(
                     "end_at": iso(t.end_s),
                     "distance_m": t.distance_m,
                     "from_trip": t.key if row else None,
+                    "begun": t.key in begun,
+                    "run_id": str(row.run_id if row else uuid.uuid4()),
                     "manual": row.manual if row else False,
                     "fixed_arrive": row.fixed_arrive if row else False,
                     "stops": stops,
@@ -289,9 +301,12 @@ async def apply(db: AsyncSession, *, actor: User, recommendation_id: uuid.UUID, 
     before = {
         str(t.id): t for t in await db.scalars(select(PlanTrip).where(PlanTrip.plan_id == old.id))
     }
+    steps = await steps_of(db, [t.run_id for t in before.values()])
     for t in rec.trips:
         source = before.get(t["from_trip"] or "")
-        begun_before_advice = source is not None and source.arrive_at <= rec.built_at
+        begun_before_advice = source is not None and (
+            source.arrive_at <= rec.built_at or t.get("begun", False)
+        )
         unchanged = (
             source is not None
             and str(source.driver_id) == str(t["driver_id"])
@@ -301,7 +316,8 @@ async def apply(db: AsyncSession, *, actor: User, recommendation_id: uuid.UUID, 
         if not begun_before_advice and not unchanged:
             moments = [datetime.fromisoformat(t["arrive_at"])]
             moments += [source.arrive_at] if source else []
-            if min(moments) <= now and t["driver_id"] is not None:
+            pressed = source is not None and source.run_id in steps
+            if (pressed or min(moments) <= now) and t["driver_id"] is not None:
                 raise expired
 
     plan = await service.new_plan(db, old.shift_date, service.FINAL, "published", rec.fingerprint)
@@ -321,6 +337,7 @@ async def apply(db: AsyncSession, *, actor: User, recommendation_id: uuid.UUID, 
             ready_at=datetime.fromisoformat(t["ready_at"]),
             end_at=datetime.fromisoformat(t["end_at"]),
             distance_m=t["distance_m"],
+            run_id=uuid.UUID(t["run_id"]),
             manual=t.get("manual", False),
             fixed_arrive=t.get("fixed_arrive", False),
         )
@@ -348,6 +365,7 @@ async def apply(db: AsyncSession, *, actor: User, recommendation_id: uuid.UUID, 
         ip,
     )
     await db.execute(delete(Recommendation).where(Recommendation.plan_id == old.id))
+    await sync(db, plan)
     await db.commit()
     return await service.view(db, plan)
 
@@ -360,18 +378,9 @@ async def nobody_came(db: AsyncSession, *, actor: User, trip_id: uuid.UUID, ip: 
     plan = await db.get_one(Plan, trip.plan_id)
     if (await _published(db, plan.shift_date)).id != plan.id:
         raise service.conflict("plan_replaced", "Есть более новый план — откройте его")
-    now = clock.utcnow()
-    if now < trip.ready_at:
-        raise service.conflict("too_early", "Время выхода ещё не наступило")
-    items = await db.scalars(
-        select(NightRequestItem)
-        .join(PlanTripStop, PlanTripStop.item_id == NightRequestItem.id)
-        .where(PlanTripStop.trip_id == trip.id, NightRequestItem.cancelled_at.is_(None))
-    )
-    count = 0
-    for item in items:
-        item.cancelled_at, item.cancelled_by = now, actor.id
-        count += 1
+    run = await runs.ensure(db, trip, plan.shift_date)
+    count = await runs.cancel(db, run, trip_id=trip.id, actor=actor)
+    run.by_admin = True
     await service.log(
         db, actor, "plan.nobody_came", "plan_trip", trip.id, {"label": trip.label, "n": count}, ip
     )

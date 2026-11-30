@@ -10,14 +10,13 @@ from app.dispatch.schemas import (
     ChangeIn,
     DraftOut,
     DraftPublishIn,
-    MyShiftOut,
     PlanOut,
     PublishIn,
     RecommendationOut,
     TargetIn,
     UndoIn,
 )
-from app.identity.deps import CompanyAdmin, DbSession, Driver
+from app.identity.deps import CompanyAdmin, DbSession
 from app.identity.router import client_ip
 from app.routing.cache import CachedRouting
 from app.routing.deps import Routing
@@ -226,9 +225,3 @@ async def discard_draft(
 ) -> Response:
     await drafts.discard(db, actor=actor, draft_id=draft_id, ip=client_ip(request))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.get("/me/shift/{shift_date}")
-async def my_shift(shift_date: str, db: DbSession, driver: Driver) -> MyShiftOut:
-    """Водителю: число рейсов (с 18:00) и, после публикации, рейсы с адресами."""
-    return await service.my_shift(db, driver=driver, shift_date=parse_shift_date(shift_date))

@@ -99,16 +99,6 @@ class RecommendationOut(BaseModel):
     uncovered: int
 
 
-class MyShiftOut(BaseModel):
-    """Смена водителя: до публикации — только число рейсов, после — рейсы с адресами."""
-
-    shift_date: date
-    trips_count: int | None
-    published: bool
-    version: int | None
-    trips: list[TripOut]
-
-
 # --- Ручная правка --------------------------------------------------------------------------------
 
 TripKey = Annotated[str, StringConstraints(min_length=1, max_length=36)]

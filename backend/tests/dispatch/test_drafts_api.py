@@ -470,7 +470,8 @@ async def test_nobody_came_works_after_edits(
         "больше не нужен" in e for x in r.json() for e in x["effects"]
     )
     await a.open()
-    assert all(t["label"] != "Алма#1" for t in a.d["trips"])
+    assert a.trip("Алма#1")["state"] == "finished"  # отменённый рейс — уже история
+    assert a.d["loose"] == []
 
 
 async def test_discard_returns_the_published_plan(

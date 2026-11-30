@@ -38,6 +38,8 @@ from app.identity.models import User
 from app.routing.provider import RoutingProvider
 from app.shifts import company_service
 from app.shifts.models import NightRequestItem
+from app.trips.state import steps_of
+from app.trips.sync import sync
 
 
 def not_found() -> DomainError:
@@ -56,7 +58,8 @@ def dump(trips: Trips) -> dict[str, Any]:
 
 def parse_trip(raw: dict[str, Any]) -> ETrip:
     stops = tuple(Stop(**s) for s in raw["stops"])
-    return ETrip(**{**raw, "stops": stops, "drop_s": tuple(raw["drop_s"])})
+    run = raw.get("run") or raw["key"]
+    return ETrip(**{**raw, "run": run, "stops": stops, "drop_s": tuple(raw["drop_s"])})
 
 
 @dataclass
@@ -129,6 +132,7 @@ async def base_trips(db: AsyncSession, plan: Plan) -> Trips:
             distance_m=r.distance_m,
             manual=r.manual,
             fixed_arrive=r.fixed_arrive,
+            run=str(r.run_id),
         )
         for r in rows
     }
@@ -175,10 +179,12 @@ async def context(db: AsyncSession, routing: RoutingProvider, draft: PlanDraft) 
     }
     now_s = int((clock.utcnow() - start).total_seconds())
     board = Board(stored, {}, drivers, names, now_s, travel)
+    runs = {uuid.UUID(t.run) for t in [*base.values(), *stored.values()]}
+    board.steps = {str(k): v for k, v in (await steps_of(db, runs)).items()}
     roads = Roads(routing, travel, points)
     for t in stored.values():  # у кого поменялись время, адрес или состав
         fresh = [everyone[s.item][1] for s in t.stops if s.item in everyone]
-        if t.arrive_s > now_s and fresh != list(t.stops):
+        if not board.started(t) and fresh != list(t.stops):
             await roads.inside(t.venue, fresh)
     ctx = Context(draft, base, board, roads, world, everyone)
     ctx.seat(edit.refresh(board, base, everyone))
@@ -196,7 +202,7 @@ async def fresh_warnings(ctx: Context) -> tuple[list[Warn], list[Warn]]:
     loose = {k: v for k, v in ctx.everyone.items() if k not in seen}
     old = {w.text for w in edit.warnings(replace(b, trips=ctx.base, loose=loose))}
     now = edit.warnings(b)
-    new = edit.started_changes(ctx.base, b.trips, b.now_s)
+    new = edit.started_changes(ctx.base, b.trips, b)
     return (
         [*new, *(w for w in now if w.text not in old)],
         [w for w in now if w.text in old],
@@ -229,11 +235,7 @@ async def view(db: AsyncSession, ctx: Context) -> DraftOut:
             ready_at=at(t.ready_s),
             end_at=at(t.end_s),
             distance_m=t.distance_m,
-            state="finished"
-            if t.end_s <= b.now_s
-            else "started"
-            if t.arrive_s <= b.now_s
-            else "planned",
+            state="finished" if b.finished(t) else "started" if b.started(t) else "planned",
             edited=t.key in edited,
             stops=[
                 DraftStopOut(**person(s), eta=at(eta))
@@ -509,7 +511,7 @@ async def publish(
     if not lines:
         raise service.conflict("nothing_to_publish", "Правок нет — публиковать нечего")
     for key in edit.touched(ctx.base, b.trips):
-        if key in b.trips and b.trips[key].end_s <= b.now_s:
+        if key in b.trips and b.finished(b.trips[key]):
             label = b.trips[key].label
             raise service.conflict(
                 "trip_finished", f"Время рейса {label} уже прошло — измените или удалите его"
@@ -526,7 +528,7 @@ async def publish(
     start = service.shift_start(day)
     plan = await service.new_plan(db, day, service.FINAL, "published", ctx.world.fingerprint)
     plan.published_at, plan.published_by = clock.utcnow(), actor.id
-    plan.warnings = [w.text for w in [*new, *old] if "уже начался" not in w.text]
+    plan.warnings = [w.text for w in [*new, *old] if not w.live]
     groups = [*edit.by_driver(b.trips).values()]
     groups.append([t for t in b.trips.values() if t.driver is None])
     for route in groups:
@@ -542,6 +544,7 @@ async def publish(
                 ready_at=start + timedelta(seconds=t.ready_s),
                 end_at=start + timedelta(seconds=t.end_s),
                 distance_m=t.distance_m,
+                run_id=uuid.UUID(t.run),
                 manual=t.manual,
                 fixed_arrive=t.fixed_arrive,
             )
@@ -567,5 +570,6 @@ async def publish(
     await service.log(db, actor, "plan.edits_published", "plan", plan.id, payload, ip)
     await db.execute(delete(Recommendation).where(Recommendation.plan_id == draft.base_plan_id))
     await db.delete(draft)
+    await sync(db, plan)
     await db.commit()
     return await service.view(db, plan)

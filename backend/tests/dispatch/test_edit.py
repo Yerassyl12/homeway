@@ -181,7 +181,7 @@ def test_finished_is_frozen_but_started_can_be_changed(n: Night) -> None:
         assert e.value.code == "trip_finished"
     started = n.board(now=96 * MIN)
     out = apply(started, A("assign", trip="t1", driver="d2"))
-    (w,) = started_changes(started.trips, out, started.now_s)
+    (w,) = started_changes(started.trips, out, started)
     assert "t1 уже начался" in w.text
     n.loose["late"] = ("vA", n.stop(1, 1, 10))
     with pytest.raises(EditError, match="уже прошло"):
