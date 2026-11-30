@@ -1,6 +1,3 @@
-import { Placeholder } from '../../components/Placeholder'
-import { t } from '../../strings'
+import { DriverScreen } from '../../features/trips/DriverScreen'
 
-export default function DriverPlanScreen() {
-  return <Placeholder title={t.tabs.plan} text={t.placeholder.plan} />
-}
+export default DriverScreen

@@ -1,0 +1,236 @@
+import { ApiError } from '../api/client'
+import {
+  afterAnswer, countdown, currentShift, currentTrip, gisApp, hhmm, nextBatch, undoable, waiting, withQueue,
+  type Answer,
+} from '../features/trips/logic'
+import { Outbox, type OutboxDeps } from '../features/trips/outbox'
+import type { Press, Trip } from '../features/trips/types'
+
+jest.mock('../api/tokenStorage', () => ({ tokenStorage: {} }))
+
+const T = Date.parse('2026-12-01T18:00:00Z') // 23:00 Алматы
+const stop = (id: string) => ({
+  item_id: id, full_name: id, phone: null, point: { lat: 43.2, lon: 76.9 }, note: null, eta: '', came: null,
+})
+const trip = (id: string, step: Trip['step'] = null): Trip => ({
+  run_id: id, label: id, venue_name: 'Алма', pickup: { lat: 43.2, lon: 76.9 }, pickup_note: null,
+  arrive_at: '2026-12-01T17:55:00Z', meeting_at: '2026-12-01T18:00:00Z', wait_until: '2026-12-01T18:15:00Z',
+  end_at: '', step, has_photo: false, by_admin: false, stopped: false, stops: [stop('a'), stop('b')],
+})
+const p = (id: string, kind: Press['kind'], more: Partial<Press> = {}): Press => ({
+  id, run_id: 't1', kind, at: '', send_after: new Date(T).toISOString(), came: [], reason: null, photo: null, ...more,
+})
+
+describe('driver screen logic', () => {
+  it('shift date: before 08:00 Almaty it is still yesterday', () => {
+    expect(currentShift(new Date('2026-12-02T02:59:00Z'))).toBe('2026-12-01') // 07:59
+    expect(currentShift(new Date('2026-12-02T03:00:00Z'))).toBe('2026-12-02') // 08:00
+    expect(hhmm('2026-12-01T18:05:00Z')).toBe('23:05')
+  })
+
+  it('countdown', () => {
+    expect(countdown('2026-12-01T18:15:00Z', T)).toBe('15:00')
+    expect(countdown('2026-12-01T18:15:00Z', T + 899_500)).toBe('0:01')
+    expect(countdown('2026-12-01T18:15:00Z', T + 900_000)).toBeNull()
+  })
+
+  it('timer counts from the meeting time, leaving earlier only with everybody', () => {
+    const t = trip('t1', 'waiting')
+    expect(waiting(t, [], T)).toEqual({ timeUp: false, canDepart: false, canNobody: false })
+    expect(waiting(t, ['a'], T).canDepart).toBe(false)
+    expect(waiting(t, ['a', 'b'], T - 300_000).canDepart).toBe(true)
+    const after = T + 15 * 60_000
+    expect(waiting(t, ['a'], after)).toEqual({ timeUp: true, canDepart: true, canNobody: false })
+    expect(waiting(t, [], after)).toEqual({ timeUp: true, canDepart: false, canNobody: true })
+  })
+
+  it('shows presses that have not reached the server yet', () => {
+    const [t] = withQueue([trip('t1')], [p('1', 'head'), p('2', 'arrive', { photo: 'f' }), p('3', 'depart', { came: ['a'] })])
+    expect(t.step).toBe('driving')
+    expect(t.has_photo).toBe(true)
+    expect(t.stops.map((s) => s.came)).toEqual([true, false])
+    expect(withQueue([trip('t1', 'heading')], [p('1', 'stop')])[0].stopped).toBe(true)
+  })
+
+  it('a sent press waiting for its photo does not roll the step back', () => {
+    const [t] = withQueue([trip('t1', 'driving')], [p('1', 'arrive', { photo: 'f', sent: true })])
+    expect(t.step).toBe('driving')
+  })
+
+  it('starting the next trip closes the one being driven', () => {
+    const out = withQueue([trip('t0', 'driving'), trip('t1')], [p('1', 'head')])
+    expect(out.map((t) => t.step)).toEqual(['done', 'heading'])
+    expect(currentTrip(out)?.run_id).toBe('t1')
+    expect(currentTrip([trip('x', 'done'), trip('y')])?.run_id).toBe('y')
+    expect(currentTrip([trip('x', 'cancelled')])).toBeNull()
+  })
+
+  it('sends in order, stops at a photo and at a press that can still be undone', () => {
+    const later = new Date(T + 1).toISOString()
+    const q = [p('1', 'head'), p('2', 'arrive', { photo: 'f' }), p('3', 'depart')]
+    expect(nextBatch(q, T).events.map((e) => e.id)).toEqual(['1', '2'])
+    expect(nextBatch(q, T).photo?.id).toBe('2')
+    expect(nextBatch([p('1', 'head', { send_after: later }), p('2', 'arrive')], T).events).toEqual([])
+    expect(undoable([p('1', 'head', { send_after: later })], T)?.id).toBe('1')
+    expect(undoable([p('1', 'head')], T)).toBeNull()
+  })
+
+  it('refused presses disappear with a reason', () => {
+    const r = afterAnswer([p('1', 'head'), p('2', 'arrive', { photo: 'f' }), p('3', 'depart')], [
+      { id: '1', accepted: false, message: 'Рейс передан' },
+      { id: '2', accepted: true },
+    ])
+    expect(r.refused).toEqual(['Рейс передан'])
+    expect(r.queue.map((x) => [x.id, x.sent])).toEqual([['2', true], ['3', undefined]])
+  })
+
+  it('2GIS takes longitude first', () => {
+    expect(gisApp({ lat: 43.2, lon: 76.9 })).toBe('dgis://2gis.ru/routeSearch/rsType/car/to/76.9,43.2')
+  })
+})
+
+describe('outbox', () => {
+  let disk: string | null
+  let now: number
+  let n: number
+  let online: boolean
+  let got: string[]
+  let refuse: Record<string, string>
+  let removed: string[]
+  let photoError: ApiError | null
+  let batchError: ApiError | null
+  const refused: string[] = []
+
+  const deps = (): OutboxDeps => ({
+    load: async () => disk,
+    save: async (v) => { disk = v },
+    send: async (events): Promise<Answer[]> => {
+      if (!online) throw new ApiError(0, 'network_error', 'нет связи')
+      if (batchError) { const e = batchError; batchError = null; throw e }
+      return events.map((e) => {
+        if (!(e.kind in refuse)) got.push(e.id)
+        return { id: e.id, accepted: !(e.kind in refuse), message: refuse[e.kind] }
+      })
+    },
+    upload: async (_run, uri) => {
+      if (!online) throw new ApiError(0, 'network_error', 'нет связи')
+      if (photoError) throw photoError
+      got.push(uri)
+    },
+    removeFile: (uri) => { removed.push(uri) },
+    uuid: () => `e${++n}`,
+    now: () => now,
+  })
+  const flush = (b: Outbox) => b.flush((m) => refused.push(...m))
+
+  beforeEach(() => {
+    disk = null; now = T; n = 0; online = true; got = []; refuse = {}; removed = []
+    photoError = null; batchError = null; refused.length = 0
+  })
+
+  it('airplane mode: three steps and a photo survive a restart and arrive once, in order', async () => {
+    online = false
+    const a = new Outbox(deps())
+    await a.press('t1', 'head')
+    now += 60_000
+    await a.press('t1', 'arrive', { photo: 'file' })
+    now += 60_000
+    await a.press('t1', 'depart', { came: ['a'] })
+    now += 60_000
+    expect(await flush(a)).toBe(false)
+
+    const b = new Outbox(deps()) // приложение перезапустили
+    online = true
+    expect(await flush(b)).toBe(true)
+    expect(got).toEqual(['e1', 'e2', 'file', 'e3'])
+    expect(b.queue).toEqual([])
+    expect(removed).toEqual(['file'])
+    await flush(b)
+    expect(got).toHaveLength(4)
+  })
+
+  it('keeps the time of the press, not of the sending', async () => {
+    const b = new Outbox(deps())
+    await b.press('t1', 'head')
+    expect(b.queue[0].at).toBe(new Date(T).toISOString())
+  })
+
+  it('a press can be undone for 10 seconds and is not sent meanwhile', async () => {
+    const b = new Outbox(deps())
+    await b.press('t1', 'arrive', { photo: 'file' })
+    now += 9_999
+    await flush(b)
+    expect(got).toEqual([])
+    await b.undo()
+    expect(b.queue).toEqual([])
+    expect(removed).toEqual(['file'])
+    await b.press('t1', 'head')
+    now += 10_000
+    await b.undo() // поздно
+    await flush(b)
+    expect(got).toEqual(['e2'])
+  })
+
+  it('"cannot continue" goes at once', async () => {
+    const b = new Outbox(deps())
+    await b.press('t1', 'stop', { reason: 'ДТП' })
+    await flush(b)
+    expect(got).toEqual(['e1'])
+  })
+
+  it('a refused press does not block the next ones', async () => {
+    refuse = { arrive: 'Этот рейс передан другому водителю' }
+    const b = new Outbox(deps())
+    await b.press('t1', 'arrive', { photo: 'file' })
+    await b.press('t2', 'head')
+    now += 10_000
+    await flush(b)
+    expect(refused).toEqual(['Этот рейс передан другому водителю'])
+    expect(removed).toEqual(['file'])
+    expect(got).toEqual(['e2'])
+  })
+
+  it('server failure keeps everything, a broken photo does not lock the queue', async () => {
+    const b = new Outbox(deps())
+    await b.press('t1', 'arrive', { photo: 'file' })
+    await b.press('t1', 'depart')
+    now += 10_000
+    photoError = new ApiError(500, 'x', 'сбой')
+    await flush(b)
+    expect(b.queue).toHaveLength(2)
+    photoError = new ApiError(422, 'invalid_photo', 'не фото')
+    await flush(b)
+    expect(b.queue).toEqual([])
+    expect(refused).toEqual(['не фото'])
+    expect(got).toEqual(['e1', 'e2'])
+  })
+
+  it('a batch the server cannot read loses one press, not all', async () => {
+    const b = new Outbox(deps())
+    await b.press('t1', 'head')
+    await b.press('t1', 'finish')
+    now += 10_000
+    batchError = new ApiError(422, 'validation_error', 'плохо')
+    await flush(b)
+    expect(got).toEqual(['e2'])
+  })
+
+  it('parallel flushes send once', async () => {
+    const b = new Outbox(deps())
+    await b.press('t1', 'head')
+    now += 10_000
+    await Promise.all([flush(b), flush(b), flush(b)])
+    expect(got).toEqual(['e1'])
+  })
+
+  it('a press made while sending is not lost', async () => {
+    const d = deps()
+    const b = new Outbox(d)
+    await b.press('t1', 'head')
+    now += 10_000
+    const send = d.send
+    d.send = async (e, at) => { await b.press('t1', 'finish'); d.send = send; return send(e, at) }
+    await flush(b)
+    expect(b.queue.map((x) => x.kind)).toEqual(['finish'])
+  })
+})

@@ -12,6 +12,7 @@ import {
   type UserOut,
 } from '../../api/client'
 import { tokenStorage } from '../../api/tokenStorage'
+import { savedUser } from './savedUser'
 
 export type SessionStatus = 'loading' | 'offline' | 'anonymous' | 'authenticated'
 
@@ -26,12 +27,26 @@ interface SessionState {
 
 const SessionContext = createContext<SessionState | null>(null)
 
+/** Нет связи при запуске: водитель работает с сохранёнными рейсами, остальным нужен сервер. */
+async function offlineStart(
+  e: unknown,
+  setUser: (u: UserOut) => void,
+  setStatus: (s: SessionStatus) => void,
+): Promise<void> {
+  if (!(e instanceof ApiError && e.code === 'network_error')) return setStatus('anonymous')
+  const user = await savedUser.get()
+  if (user?.role !== 'driver' || user.must_change_password) return setStatus('offline')
+  setUser(user)
+  setStatus('authenticated')
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SessionStatus>('loading')
   const [user, setUser] = useState<UserOut | null>(null)
 
   const signOutLocally = useCallback(async () => {
     await clearTokens()
+    await savedUser.clear()
     setUser(null)
     setStatus('anonymous')
   }, [])
@@ -42,11 +57,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       refreshSession().then(
         (tokens) => {
           setUser(tokens?.user ?? null)
+          if (tokens) void savedUser.set(tokens.user)
           setStatus(tokens ? 'authenticated' : 'anonymous')
         },
-        (e: unknown) => {
-          setStatus(e instanceof ApiError && e.code === 'network_error' ? 'offline' : 'anonymous')
-        },
+        (e: unknown) => offlineStart(e, setUser, setStatus),
       ),
     [],
   )
@@ -64,11 +78,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       (tokens) => {
         if (cancelled) return
         setUser(tokens?.user ?? null)
+        if (tokens) void savedUser.set(tokens.user)
         setStatus(tokens ? 'authenticated' : 'anonymous')
       },
       (e: unknown) => {
-        if (cancelled) return
-        setStatus(e instanceof ApiError && e.code === 'network_error' ? 'offline' : 'anonymous')
+        if (!cancelled) void offlineStart(e, setUser, setStatus)
       },
     )
     setOnSessionLost(() => void signOutLocally())
@@ -84,6 +98,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       body: { phone, password, client: 'mobile', device: `${Platform.OS} ${Platform.Version}` },
     })
     await saveTokens(tokens)
+    await savedUser.set(tokens.user)
     setUser(tokens.user)
     setStatus('authenticated')
   }, [])
@@ -106,6 +121,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: { current_password: current, new_password: next },
     })
+    await savedUser.set(updated)
     setUser(updated)
   }, [])
 

@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router'
-import { StyleSheet, Text, View } from 'react-native'
+import { Alert, StyleSheet, Text, View } from 'react-native'
 import { useSession } from '../features/auth/session'
 import { prettyPhone } from '../lib/phone'
 import { t } from '../strings'
+import { outboxOf } from '../features/trips/device'
 import { DriverInfo } from '../features/driver/DriverInfo'
 import { Button, ScrollScreen, Title, colors } from './ui'
 
@@ -20,6 +21,15 @@ export function ProfileScreen() {
   const router = useRouter()
   if (!user) return null
 
+  function leave() {
+    const unsent = user?.role === 'driver' ? outboxOf(user.id).queue.length : 0
+    if (unsent === 0) return void logout()
+    Alert.alert(t.profile.logout, t.trips.logoutUnsent(unsent), [
+      { text: t.common.cancel, style: 'cancel' },
+      { text: t.profile.logout, style: 'destructive', onPress: () => void logout() },
+    ])
+  }
+
   return (
     <ScrollScreen top>
       <Title>{t.tabs.profile}</Title>
@@ -34,7 +44,7 @@ export function ProfileScreen() {
         variant="secondary"
         onPress={() => router.push('/change-password')}
       />
-      <Button title={t.profile.logout} variant="danger" onPress={() => void logout()} />
+      <Button title={t.profile.logout} variant="danger" onPress={leave} />
     </ScrollScreen>
   )
 }

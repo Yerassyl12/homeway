@@ -3,6 +3,7 @@
  * Access-токен — в памяти, refresh-токен — в зашифрованном хранилище устройства
  * (expo-secure-store: Keychain на iOS, Keystore на Android).
  */
+import { fetch as expoFetch } from 'expo/fetch'
 import { tokenStorage } from './tokenStorage'
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000').replace(/\/$/, '')
@@ -154,4 +155,25 @@ export async function apiImage(path: string): Promise<string> {
     reader.onerror = () => reject(new ApiError(0, 'image_error', 'Не удалось загрузить фото'))
     reader.readAsDataURL(blob)
   })
+}
+
+/** Отправка файла. Родной fetch не умеет File из expo-file-system — поэтому expo/fetch. */
+export async function apiUpload(path: string, field: string, file: Blob, retry = true): Promise<void> {
+  const form = new FormData()
+  form.append(field, file)
+  let response: Response
+  try {
+    response = (await expoFetch(`${BASE}${path}`, {
+      method: 'PUT',
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      body: form,
+    })) as unknown as Response
+  } catch {
+    throw new ApiError(0, 'network_error', 'Нет связи с сервером')
+  }
+  if (response.status === 401 && retry) {
+    if (await refreshSession()) return apiUpload(path, field, file, false)
+    onSessionLost?.()
+  }
+  if (!response.ok) throw await parseError(response)
 }
