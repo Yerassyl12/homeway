@@ -12,7 +12,7 @@ const trip = {
 }
 const driver = { driver_id: 'd1', full_name: 'Ержан', promised: 2, target: null, trips_count: 1, venues: [], trips: [trip] }
 const draft = {
-  id: 'p1', kind: 'final', status: 'draft', version: 1, built_at: '', published_at: null, outdated: false,
+  id: 'p1', kind: 'final', status: 'draft', version: 1, built_at: '', published_at: null, outdated: false, can_rebuild: true, edits: 0,
   warnings: ['Рейс Мега#1 остался без водителя'], drivers: [driver],
   uncovered: [{ ...trip, id: 't2', label: 'Мега#1', driver_id: null }],
 }

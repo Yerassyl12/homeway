@@ -34,6 +34,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'plan.preliminary_built': 'Построен предварительный план',
   'plan.final_built': 'Построен окончательный план',
   'plan.published': 'План опубликован',
+  'plan.edits_published': 'Ручные правки плана опубликованы',
+  'plan.edits_discarded': 'Ручные правки плана отменены',
   'plan.recommendation_applied': 'Применена рекомендация',
   'plan.nobody_came': 'Рейс отменён: никто не вышел',
   'road_closure.created': 'Отмечено перекрытие дороги',

@@ -37,6 +37,8 @@ export interface Plan {
   published_at: string | null
   outdated: boolean
   warnings: string[]
+  can_rebuild: boolean
+  edits: number
   drivers: PlanDriver[]
   uncovered: PlanTrip[]
 }
@@ -55,8 +57,10 @@ export const getPlan = (date: string) =>
     throw e
   })
 
-export const buildPlan = (date: string, kind: Plan['kind']) =>
-  api<Plan>(`/shifts/${date}/plans/${kind}`, { method: 'POST' })
+export const buildPlan = (date: string, kind: Plan['kind'], discardEdits = false) =>
+  api<Plan>(`/shifts/${date}/plans/${kind}${discardEdits ? '?discard_edits=true' : ''}`, {
+    method: 'POST',
+  })
 
 export const publishPlan = (id: string) =>
   api<Plan>(`/plans/${id}/publish`, { method: 'POST', body: { force: false } })

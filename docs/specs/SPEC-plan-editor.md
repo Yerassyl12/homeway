@@ -1,6 +1,6 @@
 # Spec: plan-editor — V1 (ручная правка плана)
 
-> Модуль из [CAPABILITY-MAP.md](../CAPABILITY-MAP.md). Статус: **ОДОБРЕНО** (2026-11-30).
+> Модуль из [CAPABILITY-MAP.md](../CAPABILITY-MAP.md). Статус: **ОДОБРЕНО, ВЫПОЛНЕНО** (2026-11-30).
 > Зависит от: `dispatch`. GPS и способ для iPhone не нужны.
 
 ## Objective

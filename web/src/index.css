@@ -332,6 +332,7 @@ select:focus {
   display: grid;
   place-items: center;
   padding: 16px;
+  z-index: 20;
 }
 
 .modal {
@@ -675,4 +676,54 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* --- Ручная правка плана --- */
+.editor-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 0;
+  background: var(--bg);
+}
+
+.editor-trip {
+  padding: 8px 10px;
+  border-left: 3px solid transparent;
+}
+
+.editor-edited {
+  border-left-color: #d98b00;
+}
+
+.editor-trip-head,
+.editor-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.editor-list {
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.editor-list li {
+  padding: 8px 0;
+}
+
+.editor-people {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-left: 22px;
+}
+
+.editor-people .btn {
+  margin-left: 6px;
 }

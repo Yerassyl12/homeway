@@ -14,13 +14,9 @@ import {
   type Plan,
   type PlanTrip,
 } from './api'
-
-const hhmm = new Intl.DateTimeFormat('ru-RU', {
-  timeZone: 'Asia/Almaty',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-const time = (iso: string) => hhmm.format(new Date(iso))
+import { openDraft, type Draft } from './draftApi'
+import { PlanEditor } from './PlanEditor'
+import { time } from './time'
 
 function Trip({ trip, onNobody }: { trip: PlanTrip; onNobody?: () => void }) {
   return (
@@ -57,6 +53,7 @@ export function PlanTab({ date }: { date: string }) {
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [editing, setEditing] = useState<{ date: string; draft: Draft } | null>(null)
 
   const query = useQuery({
     queryKey: ['plan', date],
@@ -86,7 +83,36 @@ export function PlanTab({ date }: { date: string }) {
       setBusy(null)
     }
   }
-  const build = (kind: Plan['kind']) => run(t.plan.building, () => buildPlan(date, kind))
+  const build = (kind: Plan['kind'], discardEdits = false) =>
+    run(t.plan.building, () => buildPlan(date, kind, discardEdits))
+
+  function rebuild() {
+    const edits = plan?.edits ?? 0
+    if (edits > 0 && !window.confirm(t.plan.confirmLoseEdits(edits))) return
+    if (edits === 0 && live && !window.confirm(t.plan.confirmRebuild)) return
+    void build('final', edits > 0)
+  }
+
+  const edit = () =>
+    run(t.common.loading, async () => {
+      const draft = await openDraft(date)
+      queryClient.setQueryData(['draft', date], draft)
+      setEditing({ date, draft })
+    })
+  // Правка открыта для своей даты: сменили дату — показываем план новой.
+  if (editing && editing.date === date) {
+    return (
+      <PlanEditor
+        key={editing.draft.id}
+        date={date}
+        initial={editing.draft}
+        onDone={() => {
+          setEditing(null)
+          void queryClient.invalidateQueries({ queryKey: ['plan', date] })
+        }}
+      />
+    )
+  }
 
   if (query.isPending) return <p className="muted">{t.common.loading}</p>
   if (query.isError) return <p className="error">{t.common.error}</p>
@@ -108,21 +134,26 @@ export function PlanTab({ date }: { date: string }) {
               {t.plan.buildPreliminary}
             </button>
           )}
-          <button
-            type="button"
-            className="btn"
-            disabled={busy !== null}
-            onClick={() =>
-              (!live || window.confirm(t.plan.confirmRebuild)) && void build('final')
-            }
-          >
-            {plan?.kind === 'final' ? t.plan.rebuild : t.plan.buildFinal}
-          </button>
+          {plan?.can_rebuild !== false && (
+            <button type="button" className="btn" disabled={busy !== null} onClick={rebuild}>
+              {plan?.kind === 'final' ? t.plan.rebuild : t.plan.buildFinal}
+            </button>
+          )}
+          {plan?.kind === 'final' && (
+            <button
+              type="button"
+              className={`btn ${live ? 'btn-primary' : ''}`}
+              disabled={busy !== null}
+              onClick={() => void edit()}
+            >
+              {plan.edits > 0 ? t.editor.resume(plan.edits) : t.editor.start}
+            </button>
+          )}
           {plan?.kind === 'final' && plan.status === 'draft' && (
             <button
               type="button"
               className="btn btn-primary"
-              disabled={busy !== null || plan.outdated}
+              disabled={busy !== null || plan.outdated || plan.edits > 0}
               onClick={() =>
                 window.confirm(t.plan.confirmPublish) &&
                 void run(t.common.loading, () => publishPlan(plan.id))
@@ -140,6 +171,7 @@ export function PlanTab({ date }: { date: string }) {
           {error}
         </p>
       )}
+      {plan && plan.edits > 0 && <p className="warn">{t.editor.unpublished(plan.edits)}</p>}
       {plan?.outdated && <p className="warn">{t.plan.outdated}</p>}
 
       {live && plan.outdated && (
