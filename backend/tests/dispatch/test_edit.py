@@ -405,3 +405,9 @@ def test_advice_keeps_a_pinned_route_even_when_it_cannot_be_driven_on_time() -> 
     assert all([t.key for t in o.routes["d1"]] == ["t1", "t2"] for o in kept)
     free = repair(set()).minimal()
     assert [t.key for t in free.routes["d1"]] != ["t1", "t2"]  # без решения админа — иначе
+
+
+def test_one_meeting_time_for_everybody(n: Night) -> None:
+    n.trip("mix", "vA", "d2", n.stop(1, 0, 300), n.stop(2, 0, 310))
+    t = n.trips["mix"]
+    assert (t.ready_s, t.arrive_s) == (310 * MIN, 305 * MIN)

@@ -119,7 +119,7 @@ class ChangeIn(Input):
 
     assign: trip_id, driver_id (null — снять) · swap: trip_id, other_id · delete: trip_id
     move: item_id, other_id (null — в «Без рейса») · order: trip_id, item_ids
-    add: venue_id, item_ids, driver_id, arrive_at (null — за 5 минут до первого выхода)
+    add: venue_id, item_ids, driver_id, arrive_at (null — за 5 минут до времени сбора)
     """
 
     revision: int

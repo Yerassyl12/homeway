@@ -42,7 +42,7 @@ class _Venue:
             return None
         drive, last = best
         r = self.rules
-        hour = (max(exits) - min(exits)) + r.arrive_before_s + r.boarding_s + drive
+        hour = r.arrive_before_s + r.boarding_s + drive
         hour += r.drop_s * len(group) + self.travel.to_next(last)
         return drive if hour <= r.cycle_s else None
 

@@ -27,7 +27,7 @@ def check(r: Repair, o: Option) -> None:
             assert may_drive(r.drivers[d], t)
             exits = [r.people[k].exit_s for k in t.people]
             assert max(exits) - min(exits) <= R.window_s
-            assert t.arrive_s == min(exits) - R.arrive_before_s
+            assert t.arrive_s == max(exits) - R.arrive_before_s
             assert {r.people[k].venue for k in t.people} == {t.venue}
             assert len(t.people) == 1 or cycle(t, r.travel) <= R.cycle_s
         for a, b in pairwise(route):

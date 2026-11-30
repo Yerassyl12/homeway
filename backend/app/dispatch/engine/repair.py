@@ -114,9 +114,8 @@ class Repair:
                 return t
         if t.key in self.pinned:
             return self._same_order(t, left)
-        low, high = t.ready_s - self.rules.window_s, t.arrive_s + self.rules.arrive_before_s
-        same = [p for p in left if p.venue == t.venue and low <= p.exit_s]
-        same = [p for p in same if p.exit_s <= high + self.rules.window_s][:seats]
+        low, high = t.ready_s - self.rules.window_s, t.ready_s + self.rules.window_s
+        same = [p for p in left if p.venue == t.venue and low <= p.exit_s <= high][:seats]
         while same and (
             max(p.exit_s for p in same) - min(p.exit_s for p in same) > self.rules.window_s
         ):
@@ -135,7 +134,7 @@ class Repair:
         """Рейс админа с новыми временем и адресами: состав и порядок — как он решил."""
         if not people:
             return None
-        arrive = min(p.exit_s for p in people) - self.rules.arrive_before_s
+        arrive = max(p.exit_s for p in people) - self.rules.arrive_before_s
         if t.key in self.fixed_time:
             arrive = t.arrive_s
         ready = max(arrive, *(p.exit_s for p in people))

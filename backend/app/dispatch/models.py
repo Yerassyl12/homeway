@@ -100,7 +100,7 @@ class PlanTrip(Base):
     distance_m: Mapped[int] = mapped_column(Integer)
     # Решил админ: рекомендации не отбирают рейс и не меняют его состав без причины.
     manual: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
-    # Время на точке задал админ (иначе — за 5 минут до первого выхода).
+    # Время на точке задал админ (иначе — за 5 минут до времени сбора).
     fixed_arrive: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
 
 

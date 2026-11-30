@@ -36,8 +36,8 @@ def test_trip_times() -> None:
     trip = make_trip("t", "v", people, w.travel(), Rules())
 
     assert trip is not None and trip.people == ("a", "b")
-    assert trip.arrive_s == 295 * MIN  # за 5 минут до первого
-    assert trip.ready_s == 310 * MIN  # ждём последнего
+    assert trip.arrive_s == 305 * MIN  # за 5 минут до общего времени сбора
+    assert trip.ready_s == 310 * MIN  # время сбора одно на всех
     assert trip.drop_s == (326 * MIN, 332 * MIN)  # +5 посадка, +10 путь, +1 высадка; +5, +1
 
 
@@ -105,13 +105,14 @@ def test_unreachable_home_is_reported_not_lost() -> None:
     assert best_order("v", ["a"], Travel()) is None
 
 
-@pytest.mark.parametrize(("distance", "cars"), [(16, 1), (17, 2)])
+@pytest.mark.parametrize(("distance", "cars"), [(23, 1), (24, 2)])
 def test_one_hour_from_pickup_to_next_pickup(distance: int, cars: int) -> None:
     w = World()
     w.add("v", 0, 0)
     people = [person(w, "a", "v", distance, 0), person(w, "b", "v", distance + 1, 0)]
     t = w.travel()
-    # 5 до выхода + 14 ждём второго + 5 посадка + (d+1) + 2 высадки + (d+1) обратно = 2d + 28 ≤ 60.
+    # 5 до сбора + 5 посадка + (d+1) + 2 высадки + (d+1) обратно = 2d + 14 ≤ 60. Разница во
+    # времени выхода (14 минут) водителя не задерживает: сбор один на всех.
     people[1] = Person("b", "v", 300 * MIN + 14 * MIN)
     assert len(build_groups(people, t).trips) == cars
 

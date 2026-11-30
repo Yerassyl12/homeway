@@ -109,7 +109,7 @@ def retime(
     t: ETrip, stops: tuple[Stop, ...], travel: Travel, rules: Rules, *, keep_arrive: bool = True
 ) -> ETrip:
     """Рейс с этими людьми в этом порядке: время и километры заново."""
-    arrive = min(s.exit_s for s in stops) - rules.arrive_before_s
+    arrive = max(s.exit_s for s in stops) - rules.arrive_before_s
     if t.fixed_arrive and keep_arrive:
         arrive = t.arrive_s
     ready = max(max(s.exit_s for s in stops), arrive)
@@ -320,8 +320,8 @@ def warnings(b: Board) -> list[Warn]:
         if max(exits) - min(exits) > b.rules.window_s:
             wait = (max(exits) - min(exits)) // 60
             out.append(Warn(f"Рейс {t.label}: люди выходят с разницей {wait} мин", (t.key,)))
-        if t.fixed_arrive and t.arrive_s > min(exits):
-            wait = (t.arrive_s - min(exits)) // 60
+        if t.fixed_arrive and t.arrive_s > max(exits):
+            wait = (t.arrive_s - max(exits)) // 60
             out.append(Warn(f"Рейс {t.label}: люди будут ждать машину {wait} мин", (t.key,)))
     for key, route in routes.items():
         for x, y in pairwise(route):

@@ -62,8 +62,8 @@ class Trip:
     key: str
     venue: Key
     people: tuple[Key, ...]  # в порядке высадки
-    ready_s: int  # выход последнего из группы
-    arrive_s: int  # водитель на точке (за 5 минут до выхода ПЕРВОГО)
+    ready_s: int  # время сбора: одно на всех, по последнему выходу
+    arrive_s: int  # водитель на точке (за 5 минут до времени сбора)
     drop_s: tuple[int, ...]  # время каждой высадки
     distance_m: int
 

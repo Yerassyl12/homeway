@@ -50,5 +50,6 @@ def make_trip(
         now += step[0] + rules.drop_s
         drops.append(now)
         at = p
-    arrive = min(p.exit_s for p in people) - rules.arrive_before_s
+    # У всех людей машины одно время сбора — ready.
+    arrive = ready - rules.arrive_before_s
     return Trip(key, venue, order, ready, arrive, tuple(drops), meters)
