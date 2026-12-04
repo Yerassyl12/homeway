@@ -10,6 +10,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     SmallInteger,
     String,
     text,
@@ -29,6 +30,8 @@ class TripRun(Base):
             "step IS NULL OR step IN ('heading', 'waiting', 'driving', 'done', 'cancelled')",
             name="step_allowed",
         ),
+        # Фото старше 90 дней удаляются: находим их быстро.
+        Index("ix_trip_runs_photo", "shift_date", postgresql_where=text("photo_key IS NOT NULL")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
@@ -51,6 +54,16 @@ class TripRun(Base):
     )
     stopped_at: Mapped[datetime | None] = mapped_column(TS)  # «Не могу продолжать»
     stop_reason: Mapped[str | None] = mapped_column(String(300))
+
+
+class TripLink(Base):
+    """Ссылка персоналу. Токен случайный (256 бит), его не угадать перебором."""
+
+    __tablename__ = "trip_links"
+
+    run_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(43), unique=True)
+    shift_date: Mapped[date] = mapped_column(Date)
 
 
 class TripRunPerson(Base):

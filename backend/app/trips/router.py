@@ -5,22 +5,25 @@ from fastapi import APIRouter, Depends, Request, Response, UploadFile
 
 from app.core.storage import Storage, get_storage
 from app.directory.photos import MAX_BYTES
-from app.identity.deps import CompanyAdmin, DbSession, Driver, current_user
+from app.identity.deps import AnyAdmin, CompanyAdmin, DbSession, Driver, current_user
 from app.identity.models import User
 from app.identity.router import client_ip
 from app.routing.cache import CachedRouting
 from app.routing.deps import Routing
 from app.shifts.service import parse_shift_date
-from app.trips import service
+from app.trips import links, service
 from app.trips.schemas import (
     AckIn,
     ContactIn,
     ContactOut,
     EventOut,
     EventsIn,
+    LinkOut,
     LiveOut,
     MyShiftOut,
+    PublicTripOut,
     StepIn,
+    VenueTripOut,
 )
 
 router = APIRouter(tags=["trips"])
@@ -96,3 +99,43 @@ async def put_contact(
     body: ContactIn, request: Request, db: DbSession, actor: CompanyAdmin
 ) -> ContactOut:
     return await service.put_contact(db, actor=actor, phone=body.phone, ip=client_ip(request))
+
+
+# --- Ссылка персоналу ----------------------------------------------------------------------------
+
+NO_STORE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+
+
+@router.get("/public/trips/{token}")
+async def public_trip(
+    token: str, request: Request, response: Response, db: DbSession
+) -> PublicTripOut:
+    """Без входа: только по ссылке. Чужая, старая и выдуманная ссылки выглядят одинаково."""
+    links.throttle(client_ip(request))
+    response.headers.update(NO_STORE)
+    return await links.public(db, token[:64])
+
+
+@router.get("/public/trips/{token}/{which}")
+async def public_photo(
+    token: str, which: str, request: Request, db: DbSession, storage: StorageDep
+) -> Response:
+    links.throttle(client_ip(request))
+    if which not in ("spot", "car"):
+        raise links.gone()
+    data = await links.photo(db, token[:64], which, storage)
+    return Response(data, media_type="image/jpeg", headers=NO_STORE)
+
+
+@router.get("/venues/{venue_id}/shifts/{shift_date}/trips")
+async def venue_trips(
+    venue_id: uuid.UUID, shift_date: str, db: DbSession, user: AnyAdmin
+) -> list[VenueTripOut]:
+    return await links.venue_trips(
+        db, user=user, venue_id=venue_id, day=parse_shift_date(shift_date)
+    )
+
+
+@router.get("/plan-trips/{trip_id}/link")
+async def trip_link(trip_id: uuid.UUID, db: DbSession, _: CompanyAdmin) -> LinkOut:
+    return LinkOut(url=await links.link_of_trip(db, trip_id))

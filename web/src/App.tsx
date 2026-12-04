@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { prettyPhone } from './lib/phone'
 import { t } from './strings'
 import { AuditPage } from './features/audit/AuditPage'
@@ -10,6 +10,7 @@ import { DriversPage } from './features/drivers/DriversPage'
 import { EmployeesPage } from './features/employees/EmployeesPage'
 import { RoadMapPage } from './features/roadmap/RoadMapPage'
 import { LateAnswersNotifier } from './features/shift/LateAnswersNotifier'
+import { StaffPage } from './features/staff/StaffPage'
 import { ShiftPage } from './features/shift/ShiftPage'
 import { StopNotifier } from './features/trips/StopNotifier'
 import { UsersPage } from './features/users/UsersPage'
@@ -80,6 +81,10 @@ function Layout() {
 
 export function App() {
   const { status, user } = useAuth()
+  const { pathname } = useLocation()
+  // Ссылка персоналу открывается без входа.
+  const staff = /^\/t\/([\w-]+)$/.exec(pathname)
+  if (staff) return <StaffPage token={staff[1]} />
 
   if (status === 'loading') return <div className="auth-screen muted">{t.common.loading}</div>
   if (status === 'anonymous' || !user) return <LoginPage />

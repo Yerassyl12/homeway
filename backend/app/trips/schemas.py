@@ -124,3 +124,36 @@ class ContactIn(Input):
 class ContactOut(BaseModel):
     phone: str
     placeholder: bool  # номер ещё не указан: звонить по нему нельзя
+
+
+class PublicTripOut(BaseModel):
+    """Страница по ссылке. Ни адресов, ни телефонов сотрудников."""
+
+    status: Literal["planned", "heading", "waiting", "driving", "done", "cancelled", "removed"]
+    venue_name: str | None = None
+    pickup_note: str | None = None
+    meeting_at: datetime | None = None
+    arrive_at: datetime | None = None
+    people: list[str] = Field(default_factory=list)
+    driver_name: str | None = None
+    driver_phone: str | None = None
+    plate: str | None = None
+    car: str | None = None
+    color: str | None = None
+    has_car_photo: bool = False
+    has_photo: bool = False
+
+
+class VenueTripOut(BaseModel):
+    trip_id: uuid.UUID
+    label: str
+    meeting_at: datetime
+    step: Step | None
+    driver_name: str | None
+    car: str | None
+    people: list[str]
+    url: str
+
+
+class LinkOut(BaseModel):
+    url: str

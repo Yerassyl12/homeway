@@ -29,6 +29,8 @@ class Settings(BaseSettings):
 
     # Хранилище загруженных файлов (фото машин и т.п.).
     uploads_dir: str = "var/uploads"
+    # Адрес сайта, из которого собираются ссылки персоналу: <public_url>/t/<токен>.
+    public_url: str = "http://localhost:5173"
 
     # Сервер маршрутов Valhalla (infra/docker-compose.yml, сервис routing).
     routing_url: str = "http://localhost:8002"

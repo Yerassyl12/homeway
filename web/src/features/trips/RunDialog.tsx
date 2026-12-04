@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { t } from '../../strings'
 import { time } from '../plan/time'
-import { runPhoto, setStep, type Action, type LiveRun } from './api'
+import { runPhoto, setStep, tripLink, type Action, type LiveRun } from './api'
 
 const r = t.runs
 
@@ -56,6 +56,14 @@ export function RunDialog({
       await queryClient.invalidateQueries({ queryKey: ['plan', date] })
       await queryClient.invalidateQueries({ queryKey: ['recommendations', date] })
     },
+  })
+  const [copied, setCopied] = useState(false)
+  const copy = useMutation({
+    mutationFn: async () => {
+      const { url } = await tripLink(run.trip_id)
+      await navigator.clipboard.writeText(url)
+    },
+    onSuccess: () => setCopied(true),
   })
   const times: [string, string | null][] = [
     [r.times.heading, run.heading_at],
@@ -133,6 +141,11 @@ export function RunDialog({
           </button>
         </div>
         <div className="modal-actions">
+          {copied && <span className="ok">{r.copied}</span>}
+          {copy.error && <span className="error">{t.common.error}</span>}
+          <button type="button" className="btn" disabled={copy.isPending} onClick={() => copy.mutate()}>
+            {r.copyLink}
+          </button>
           <button type="button" className="btn" onClick={onClose}>
             {t.drivers.close}
           </button>

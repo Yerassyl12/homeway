@@ -763,3 +763,78 @@ textarea {
   color: #fff;
   font-weight: 600;
 }
+
+/* --- Страница по ссылке для персонала (телефон) --- */
+.staff {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.staff-brand {
+  margin: 0;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.staff h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.staff p {
+  margin: 0;
+}
+
+.staff-status,
+.staff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.staff-waiting {
+  background: #e8f5ec;
+  border-color: var(--ok);
+}
+
+.staff-big {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.staff-plate {
+  align-self: flex-start;
+  padding: 2px 12px;
+  border: 2px solid var(--text);
+  border-radius: 6px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.staff-photo {
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+
+.staff-call {
+  text-align: center;
+  text-decoration: none;
+  padding: 14px;
+  font-size: 17px;
+}
+
+.staff ul {
+  margin: 0;
+  padding-left: 20px;
+}

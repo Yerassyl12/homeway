@@ -102,9 +102,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(
             ["driver_id"], ["users.id"], name=op.f("fk_plan_acks_driver_id_users")
         ),
-        sa.ForeignKeyConstraint(
-            ["plan_id"], ["plans.id"], name=op.f("fk_plan_acks_plan_id_plans")
-        ),
+        sa.ForeignKeyConstraint(["plan_id"], ["plans.id"], name=op.f("fk_plan_acks_plan_id_plans")),
         sa.PrimaryKeyConstraint("shift_date", "driver_id", name=op.f("pk_plan_acks")),
     )
     op.create_table(

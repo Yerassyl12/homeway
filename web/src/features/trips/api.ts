@@ -48,3 +48,5 @@ export const getContact = () => api<Contact>('/company/contact')
 
 export const putContact = (phone: string) =>
   api<Contact>('/company/contact', { method: 'PUT', body: { phone } })
+
+export const tripLink = (tripId: string) => api<{ url: string }>(`/plan-trips/${tripId}/link`)
