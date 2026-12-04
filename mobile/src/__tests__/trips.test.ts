@@ -259,3 +259,42 @@ describe('archive', () => {
       .toEqual([['2026-12-03', 1], ['2026-12-01', 2]])
   })
 })
+
+describe('archive periods', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const P = require('../features/archive/periods') as typeof import('../features/archive/periods')
+
+  it('day, week from Monday, month', () => {
+    expect(P.periodOf('day', '2026-12-04')).toEqual({ from: '2026-12-04', to: '2026-12-04' })
+    expect(P.periodOf('week', '2026-12-04')).toEqual({ from: '2026-11-30', to: '2026-12-06' }) // пятница
+    expect(P.periodOf('week', '2026-11-30')).toEqual({ from: '2026-11-30', to: '2026-12-06' }) // понедельник
+    expect(P.periodOf('week', '2026-12-06')).toEqual({ from: '2026-11-30', to: '2026-12-06' }) // воскресенье
+    expect(P.periodOf('month', '2026-02-14')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+    expect(P.periodOf('month', '2028-02-14').to).toBe('2028-02-29')
+  })
+
+  it('arrows go to the neighbour period, across years', () => {
+    expect(P.shift('month', P.periodOf('month', '2026-01-10'), -1)).toEqual({ from: '2025-12-01', to: '2025-12-31' })
+    expect(P.shift('week', P.periodOf('week', '2026-12-04'), 1)).toEqual({ from: '2026-12-07', to: '2026-12-13' })
+    expect(P.shift('day', P.periodOf('day', '2026-03-01'), -1)).toEqual({ from: '2026-02-28', to: '2026-02-28' })
+  })
+
+  it('titles', () => {
+    expect(P.title('month', P.periodOf('month', '2026-12-04'))).toBe('Декабрь 2026')
+    expect(P.title('week', P.periodOf('week', '2026-12-04'))).toBe('30 ноября – 6 декабря')
+    expect(P.title('week', P.periodOf('week', '2026-12-09'))).toBe('7–13 декабря')
+    expect(P.title('day', P.periodOf('day', '2026-12-04'))).toBe('4 декабря')
+  })
+
+  it('totals for the salary', () => {
+    const trip = (step: string | null, came: boolean[], m: number | null) =>
+      ({ step, distance_m: m, people: came.map((c, i) => ({ item_id: String(i), full_name: '', came: c })) }) as never
+    expect(P.totals([trip('done', [true, true, false], 10_800), trip('cancelled', [false], null), trip(null, [], 3_650)]))
+      .toEqual({ trips: 3, done: 1, cancelled: 1, people: 2, km: 14.5 })
+  })
+
+  it('"show more" pages of 30 shifts back from today', () => {
+    expect(P.page('2026-12-04', 0)).toEqual({ from: '2026-11-05', to: '2026-12-04' })
+    expect(P.page('2026-12-04', 1)).toEqual({ from: '2026-10-06', to: '2026-11-04' })
+  })
+})

@@ -3,11 +3,12 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useFocusEffect } from 'expo-router'
 import { ApiError } from '../../api/client'
-import { ErrorText, Hint, Title, colors } from '../../components/ui'
+import { Button, ErrorText, Hint, Title, colors } from '../../components/ui'
 import { t } from '../../strings'
 import { shiftTitle } from '../shift/helpers'
 import { hhmm } from '../trips/logic'
 import { byNight, period, type ArchiveTrip } from './api'
+import { page, periodOf, shift, title, totals, type Mode, type Period, type Totals } from './periods'
 
 const a = t.archive
 
@@ -57,7 +58,34 @@ function Trip({ trip, forVenue }: { trip: ArchiveTrip; forVenue: boolean }) {
   )
 }
 
-/** Архив за 30 смен: водителю — его рейсы, админу заведения — рейсы его заведения. */
+const MODES: Mode[] = ['day', 'week', 'month', 'all']
+// Первая смена в системе не раньше этого года — дальше «Показать ещё» не листает.
+const START = '2026-01-01'
+
+function TotalsCard({ x }: { x: Totals }) {
+  const cells: [string, string | number][] = [
+    [a.totals.trips, x.trips],
+    [a.totals.done, x.done],
+    [a.totals.cancelled, x.cancelled],
+    [a.totals.people, x.people],
+    [a.totals.km, x.km],
+  ]
+  return (
+    <View style={styles.totals} accessibilityLabel={a.totals.title}>
+      {cells.map(([name, value]) => (
+        <View key={name} style={styles.total}>
+          <Text style={styles.totalValue}>{value}</Text>
+          <Text style={styles.totalName}>{name}</Text>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+/**
+ * Архив: водителю — его рейсы, админу заведения — рейсы его заведения.
+ * День / неделя / месяц — с итогами (водитель получает оплату по месяцам); «Все» — по 30 смен.
+ */
 export function ArchiveScreen({
   load,
   forVenue,
@@ -67,26 +95,44 @@ export function ArchiveScreen({
   forVenue: boolean
   header?: React.ReactNode
 }) {
+  const today = period(new Date()).to
+  const [mode, setMode] = useState<Mode>('month')
+  const [range, setRange] = useState<Period>(() => periodOf('month', today))
+  const [pages, setPages] = useState(1)
   const [trips, setTrips] = useState<ArchiveTrip[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [busy, setBusy] = useState(false)
 
-  const fetchAll = useCallback(
-    () =>
-      load(period(new Date())).then(
-        (list) => {
-          setTrips(list)
-          setError(null)
-        },
-        (e: unknown) => setError(e instanceof ApiError ? e.message : t.common.error),
-      ),
-    [load],
-  )
+  const fetchAll = useCallback(async () => {
+    setBusy(true)
+    try {
+      const parts =
+        mode === 'all'
+          ? await Promise.all(Array.from({ length: pages }, (_, n) => load(page(today, n))))
+          : [await load(range)]
+      setTrips(parts.flat())
+      setError(null)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t.common.error)
+    } finally {
+      setBusy(false)
+    }
+  }, [load, mode, range, pages, today])
   useFocusEffect(
     useCallback(() => {
       void fetchAll()
     }, [fetchAll]),
   )
+
+  const choose = (m: Mode) => {
+    setMode(m)
+    setPages(1)
+    if (m !== 'all') setRange(periodOf(m, today))
+  }
+  const fixed = mode === 'all' ? null : mode
+  const canNext = fixed !== null && range.to < today
+  const more = mode === 'all' && page(today, pages).to >= START
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -104,8 +150,47 @@ export function ArchiveScreen({
       >
         <Title>{t.tabs.archive}</Title>
         {header}
+        <View style={styles.modes} accessibilityRole="tablist">
+          {MODES.map((m) => (
+            <Pressable
+              key={m}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: m === mode }}
+              onPress={() => choose(m)}
+              style={[styles.mode, m === mode && styles.modeOn]}
+            >
+              <Text style={[styles.modeText, m === mode && styles.modeTextOn]}>{a.modes[m]}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {fixed && (
+          <View style={styles.nav}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={a.prev}
+              hitSlop={12}
+              onPress={() => setRange(shift(fixed, range, -1))}
+            >
+              <Text style={styles.arrow}>‹</Text>
+            </Pressable>
+            <Text style={styles.period}>{title(fixed, range)}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={a.next}
+              accessibilityState={{ disabled: !canNext }}
+              disabled={!canNext}
+              hitSlop={12}
+              onPress={() => setRange(shift(fixed, range, 1))}
+            >
+              <Text style={[styles.arrow, !canNext && styles.off]}>›</Text>
+            </Pressable>
+          </View>
+        )}
+        {trips && fixed && <TotalsCard x={totals(trips)} />}
         {error && <ErrorText>{error}</ErrorText>}
-        {trips && trips.length === 0 && <Hint>{a.empty}</Hint>}
+        {trips && trips.length === 0 && !busy && (
+          <Hint>{fixed ? a.emptyPeriod : a.empty}</Hint>
+        )}
         {trips &&
           byNight(trips).map((n) => (
             <View key={n.date} style={styles.night}>
@@ -117,6 +202,9 @@ export function ArchiveScreen({
               ))}
             </View>
           ))}
+        {more && (
+          <Button title={a.more} variant="secondary" busy={busy} onPress={() => setPages(pages + 1)} />
+        )}
       </ScrollView>
     </SafeAreaView>
   )
@@ -142,4 +230,34 @@ const styles = StyleSheet.create({
   muted: { fontSize: 14, color: colors.muted },
   line: { fontSize: 15, color: colors.text },
   more: { gap: 4, marginTop: 6 },
+  modes: { flexDirection: 'row', gap: 6 },
+  mode: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modeOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  modeText: { fontSize: 15, color: colors.text },
+  modeTextOn: { color: '#fff', fontWeight: '600' },
+  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  arrow: { fontSize: 34, lineHeight: 38, color: colors.primary, paddingHorizontal: 12 },
+  off: { color: colors.border },
+  period: { fontSize: 18, fontWeight: '700', color: colors.text },
+  totals: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 10,
+  },
+  total: { width: '33.3%', alignItems: 'center', paddingVertical: 6 },
+  totalValue: { fontSize: 22, fontWeight: '700', color: colors.text },
+  totalName: { fontSize: 13, color: colors.muted, textAlign: 'center' },
 })
