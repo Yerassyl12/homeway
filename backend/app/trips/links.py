@@ -23,6 +23,7 @@ from app.identity.models import User
 from app.routing.provider import RoutingProvider, RoutingUnavailable
 from app.shifts import rules
 from app.shifts.models import NightRequestItem
+from app.trips import steps
 from app.trips.gps import last_point
 from app.trips.models import TripLink, TripRun
 from app.trips.schemas import PublicTripOut, VenueTripOut
@@ -212,6 +213,11 @@ async def venue_trips(
             else None
         )
         run = runs.get(t.run_id)
+        car_at: tuple[float, float] | None = None
+        if run is not None and run.step in steps.ACTIVE and t.driver_id is not None:
+            last = await last_point(db, t.driver_id, day)
+            if last is not None and clock.utcnow() - last.at <= FRESH:
+                car_at = (round(last.lat, 5), round(last.lon, 5))
         out.append(
             VenueTripOut(
                 trip_id=t.id,
@@ -222,6 +228,8 @@ async def venue_trips(
                 car=f"{car.make_model}, {car.color}, {display_plate(car.plate)}" if car else None,
                 people=await _names(db, t.id),
                 url=url(await token_for(db, t.run_id, day)),
+                car_lat=car_at[0] if car_at else None,
+                car_lon=car_at[1] if car_at else None,
             )
         )
     await db.commit()

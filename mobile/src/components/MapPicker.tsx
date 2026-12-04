@@ -1,19 +1,19 @@
-import { useEffect, useRef } from 'react'
 import { StyleSheet, View } from 'react-native'
-import MapView, { Marker, type LatLng } from 'react-native-maps'
+import { Camera, Map, Marker, type LngLat } from '@maplibre/maplibre-react-native'
 import { ALMATY, type Point } from '../api/geo'
+import { MAP_STYLE_URL } from './mapStyle'
 import { colors } from './ui'
 
-const CITY = { latitudeDelta: 0.25, longitudeDelta: 0.25 }
-const STREET = { latitudeDelta: 0.006, longitudeDelta: 0.006 }
+const CITY_ZOOM = 11
+const STREET_ZOOM = 16
 
-function toPoint(c: LatLng): Point {
-  return { lat: Math.round(c.latitude * 1e6) / 1e6, lon: Math.round(c.longitude * 1e6) / 1e6 }
+function toPoint([lon, lat]: LngLat): Point {
+  return { lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6 }
 }
 
 /**
- * Карта с одной точкой (Apple Maps на iPhone, Google Maps на Android — встроены в Expo Go).
- * С onChange точку можно поставить нажатием или перетащить.
+ * Карта с одной точкой (MapLibre + OpenFreeMap: работает в своём приложении без ключа Google).
+ * С onChange точку ставят нажатием на карту.
  */
 export function MapPicker({
   point,
@@ -24,42 +24,28 @@ export function MapPicker({
   onChange?: (point: Point) => void
   height?: number
 }) {
-  const map = useRef<MapView>(null)
-
-  useEffect(() => {
-    if (point) {
-      map.current?.animateToRegion(
-        { latitude: point.lat, longitude: point.lon, ...STREET },
-        400,
-      )
-    }
-  }, [point])
-
+  const at = point ?? ALMATY
   return (
     <View style={[styles.frame, { height }]}>
-      <MapView
-        ref={map}
+      <Map
         style={StyleSheet.absoluteFill}
-        initialRegion={{
-          latitude: point?.lat ?? ALMATY.lat,
-          longitude: point?.lon ?? ALMATY.lon,
-          ...(point ? STREET : CITY),
-        }}
-        onPress={onChange ? (e) => onChange(toPoint(e.nativeEvent.coordinate)) : undefined}
-        scrollEnabled
-        rotateEnabled={false}
-        pitchEnabled={false}
-        toolbarEnabled={false}
+        mapStyle={MAP_STYLE_URL}
+        onPress={onChange ? (e) => onChange(toPoint(e.nativeEvent.lngLat)) : undefined}
+        logo={false}
+        compass={false}
       >
+        {/* Камера идёт за точкой: нашли по ссылке 2GIS — карта показывает дом. */}
+        <Camera
+          center={[at.lon, at.lat]}
+          zoom={point ? STREET_ZOOM : CITY_ZOOM}
+          duration={400}
+        />
         {point && (
-          <Marker
-            coordinate={{ latitude: point.lat, longitude: point.lon }}
-            draggable={Boolean(onChange)}
-            onDragEnd={(e) => onChange?.(toPoint(e.nativeEvent.coordinate))}
-            pinColor={colors.primary}
-          />
+          <Marker lngLat={[point.lon, point.lat]} anchor="bottom">
+            <View style={styles.pin} />
+          </Marker>
         )}
-      </MapView>
+      </Map>
     </View>
   )
 }
@@ -70,6 +56,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: '#eef1f4',
+  },
+  pin: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.primary,
+    borderWidth: 3,
+    borderColor: '#fff',
   },
 })

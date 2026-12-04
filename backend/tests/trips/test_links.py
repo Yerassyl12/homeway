@@ -166,3 +166,20 @@ async def test_car_on_the_map_and_minutes_to_arrive(
     await p.press(t["run_id"], "arrive")
     there = await page(client, url)
     assert there["car_lat"] is not None and there["eta_min"] is None  # на месте — «через» не нужно
+
+
+async def test_venue_admin_sees_cars_of_running_trips(
+    world: Any, client: AsyncClient, clock: FakeClock
+) -> None:
+    from datetime import timedelta
+
+    from tests.trips.test_gps import point, send
+
+    a, p, _, venue, _ = world
+    assert all(t["car_lat"] is None for t in await share(client, a.h, venue))
+    t = await p.trip()
+    await p.press(t["run_id"], "head")
+    clock.now += timedelta(seconds=10)
+    await send(client, p.h, point(clock.now, 43.27, 76.93), sent=clock.now)
+    cars = [(x["car_lat"], x["car_lon"]) for x in await share(client, a.h, venue)]
+    assert (43.27, 76.93) in cars and cars.count((None, None)) == len(cars) - 1

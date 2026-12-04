@@ -4,6 +4,9 @@ import { ApiError } from '../../api/client'
 import { t } from '../../strings'
 import { ackPlan, getContact, myShift } from './api'
 import { lostPhoto, outboxOf, saved } from './device'
+import { shouldTrack } from '../gps/logic'
+import { flush as flushGps } from '../gps/store'
+import { running, start as startGps, stop as stopGps } from '../gps/tracker'
 import { currentShift, sameShift, withQueue } from './logic'
 import type { Contact, Shift } from './types'
 
@@ -105,6 +108,21 @@ export function useDriverShift(userId: string) {
   }, [firstSeen, planId, date])
 
   const trips = useMemo(() => withQueue(shift?.trips ?? [], queue), [shift, queue])
+
+  // Запись GPS идёт всю смену: от первого «Еду на точку» до конца последнего рейса.
+  const track = shouldTrack(trips)
+  useEffect(() => {
+    if (!shift?.published) return
+    void (async () => {
+      const on = await running()
+      if (track && !on) await startGps().catch(() => undefined) // перезапуск телефона посреди смены
+      if (!track && on) await stopGps()
+    })()
+  }, [track, shift?.published])
+  useEffect(() => {
+    const timer = setInterval(() => void flushGps().catch(() => undefined), 30_000)
+    return () => clearInterval(timer)
+  }, [])
   return {
     shift,
     trips,

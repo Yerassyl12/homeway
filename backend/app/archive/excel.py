@@ -86,6 +86,7 @@ def build(items: list[ArchiveTrip], summary: Summary) -> bytes:
                 len(t.people),
                 came,
                 round((t.distance_m or 0) / 1000, 1),
+                round(t.track_m / 1000, 1) if t.track_m is not None else "",
                 "админ" if t.by_admin else ("водитель" if t.step else ""),
             ]
         )

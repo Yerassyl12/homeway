@@ -241,7 +241,7 @@ describe('share text', () => {
     const { shareText } = require('../features/shift/VenueTrips') as typeof import('../features/shift/VenueTrips')
     const text = shareText({
       trip_id: 't', label: 'Алма#1', meeting_at: '2026-12-01T18:10:00Z', step: null, driver_name: 'Ержан',
-      car: 'Toyota Camry, белый, 123 ABC 02', people: ['Асель', 'Болат'], url: 'https://x/t/abc',
+      car: 'Toyota Camry, белый, 123 ABC 02', people: ['Асель', 'Болат'], url: 'https://x/t/abc', car_lat: null, car_lon: null,
     })
     expect(text).toBe(
       'Развозка HomeWay, сбор в 23:10. Машина и водитель — по ссылке:\nАсель, Болат\nЕржан, Toyota Camry, белый, 123 ABC 02\nhttps://x/t/abc',
@@ -296,5 +296,54 @@ describe('archive periods', () => {
   it('"show more" pages of 30 shifts back from today', () => {
     expect(P.page('2026-12-04', 0)).toEqual({ from: '2026-11-05', to: '2026-12-04' })
     expect(P.page('2026-12-04', 1)).toEqual({ from: '2026-10-06', to: '2026-11-04' })
+  })
+})
+
+describe('update banner', () => {
+  it('offers a newer build only', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { needsUpdate } = require('../features/update/UpdateBanner') as typeof import('../features/update/UpdateBanner')
+    const latest = { android_version_code: 3, android_apk_url: 'https://x/homeway-3.apk' }
+    expect(needsUpdate('2', latest)).toBe(true)
+    expect(needsUpdate('3', latest)).toBe(false)
+    expect(needsUpdate(null, latest)).toBe(false) // Expo Go
+    expect(needsUpdate('2', { ...latest, android_apk_url: '' })).toBe(false)
+  })
+})
+
+describe('gps', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const G = require('../features/gps/logic') as typeof import('../features/gps/logic')
+  const fix = (s: number, lat = 43.25, lon = 76.92) => ({
+    at: new Date(Date.UTC(2026, 11, 4, 18, 0, s)).toISOString(), lat, lon, accuracy_m: 5, speed_ms: null,
+  })
+
+  it('records the whole shift: from the first "on my way" to the end of the last trip', () => {
+    const t = (step: string | null) => ({ step })
+    expect(G.shouldTrack([t(null), t(null)])).toBe(false) // смена не начата
+    expect(G.shouldTrack([t('heading'), t(null)])).toBe(true)
+    expect(G.shouldTrack([t('done'), t(null)])).toBe(true) // между рейсами — тоже
+    expect(G.shouldTrack([t('cancelled'), t('waiting')])).toBe(true)
+    expect(G.shouldTrack([t('done'), t('cancelled')])).toBe(false) // смена окончена
+    expect(G.shouldTrack([])).toBe(false)
+  })
+
+  it('every 10 s when moving, once a minute when parked', () => {
+    const moving = Array.from({ length: 7 }, (_, i) => fix(i * 5, 43.25 + i * 0.001))
+    expect(G.keep(moving, null).map((f) => f.at.slice(17, 19))).toEqual(['00', '10', '20', '30'])
+    const parked = Array.from({ length: 13 }, (_, i) => fix(i * 10))
+    expect(G.keep(parked, null).map((f) => f.at.slice(14, 19))).toEqual(['00:00', '01:00', '02:00'])
+    expect(G.keep([fix(70)], fix(0))).toHaveLength(1) // минута на месте — точка
+    expect(G.keep([fix(5)], fix(0))).toHaveLength(0)
+    expect(Math.round(G.metres({ lat: 43.25, lon: 76.92 }, { lat: 43.26, lon: 76.92 }))).toBe(1112)
+  })
+
+  it('battery tips by phone brand, general for unknown', () => {
+    expect(G.batteryTips('Xiaomi')[0]).toContain('Контроль активности')
+    expect(G.batteryTips('samsung')[1]).toContain('Спящих приложений')
+    expect(G.batteryTips('HONOR')[0]).toContain('Запуск приложений')
+    expect(G.batteryTips('realme')[0]).toContain('фоновую работу')
+    expect(G.batteryTips('TECNO')[0]).toContain('Phone Master')
+    expect(G.batteryTips('nokia')).toEqual(G.batteryTips(null))
   })
 })

@@ -21,7 +21,8 @@ class ArchiveTrip(BaseModel):
     car: str | None  # «Toyota Camry, белый, 777 HWY 02» — какая машина у водителя сейчас
     meeting_at: datetime
     planned_end_at: datetime | None
-    distance_m: int | None  # по плану, пока нет GPS
+    distance_m: int | None  # по плану
+    track_m: int | None  # по треку GPS (от «Еду на точку» до конца рейса)
     step: str | None  # None — не отмечен водителем
     heading_at: datetime | None
     arrived_at: datetime | None

@@ -19,7 +19,13 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "kz.homeway.app"
+      "package": "kz.homeway.app",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "output": "single",
@@ -43,6 +49,16 @@
           "cameraPermission": "Фото на точке забора подтверждает, что вы приехали.",
           "microphonePermission": false,
           "photosPermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "HomeWay записывает маршрут во время смены, чтобы админ и сотрудники видели машину. До и после смены ничего не записывается.",
+          "locationWhenInUsePermission": "HomeWay показывает, где машина, пока идут рейсы.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ]
     ],

@@ -13,6 +13,7 @@ import {
 } from '../../api/client'
 import { tokenStorage } from '../../api/tokenStorage'
 import { savedUser } from './savedUser'
+import { forget as forgetGps } from '../gps/tracker'
 
 export type SessionStatus = 'loading' | 'offline' | 'anonymous' | 'authenticated'
 
@@ -47,6 +48,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOutLocally = useCallback(async () => {
     await clearTokens()
     await savedUser.clear()
+    await forgetGps().catch(() => undefined)
     setUser(null)
     setStatus('anonymous')
   }, [])

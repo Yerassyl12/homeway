@@ -5,6 +5,7 @@ import { api } from '../../api/client'
 import { Button, Hint, colors } from '../../components/ui'
 import { t } from '../../strings'
 import { hhmm } from '../trips/logic'
+import { CarsMap } from './CarsMap'
 
 export interface VenueTrip {
   trip_id: string
@@ -15,6 +16,8 @@ export interface VenueTrip {
   car: string | null
   people: string[]
   url: string
+  car_lat: number | null
+  car_lon: number | null
 }
 
 const s = t.venueTrips
@@ -58,6 +61,13 @@ export function VenueTrips({ venueId }: { venueId: string }) {
     <View style={styles.box}>
       <Text style={styles.section}>{s.title}</Text>
       <Hint>{s.hint}</Hint>
+      <CarsMap
+        cars={trips.flatMap((x) =>
+          x.car_lat !== null && x.car_lon !== null
+            ? [{ id: x.trip_id, lat: x.car_lat, lon: x.car_lon, title: `${hhmm(x.meeting_at)} ${x.driver_name ?? ''}` }]
+            : [],
+        )}
+      />
       {trips.map((trip) => (
         <View key={trip.trip_id} style={styles.card}>
           <Text style={styles.time}>{s.meeting(hhmm(trip.meeting_at))}</Text>

@@ -128,3 +128,56 @@ async def test_bad_batches(world: Any, client: AsyncClient, clock: FakeClock) ->
         {"sent_at": now, "points": [point(clock.now)] * 501},
     ):
         assert (await client.post(f"{API}/me/gps", headers=p.h, json=body)).status_code == 422
+
+
+async def test_km_by_track_and_late_by_position(
+    world: Any, client: AsyncClient, clock: FakeClock, db: AsyncSession
+) -> None:
+    from app.trips import gps
+
+    a, p, *_ = world
+    t = await p.trip()
+    await p.press(t["run_id"], "head")
+    # Машина далеко (~25 км) — к 21:55 не успеет: опоздание видно сразу, по месту машины.
+    clock.now += timedelta(seconds=10)
+    await send(client, p.h, point(clock.now, 43.45, 76.95), sent=clock.now)
+    live = (await client.get(f"{API}/shifts/{DATE}/live", headers=a.h)).json()
+    assert any("опоздает к точке примерно на" in x["text"] for x in live["alerts"])
+    # Едет на север 10 точками по ~111 м; один скачок GPS на 50 км — не считается.
+    for i in range(10):
+        clock.now += timedelta(seconds=10)
+        await send(client, p.h, point(clock.now, 43.25 + i * 0.001), sent=clock.now)
+    clock.now += timedelta(seconds=1)
+    await send(client, p.h, point(clock.now, 43.70), sent=clock.now)
+    clock.now += timedelta(seconds=10)
+    await send(client, p.h, point(clock.now, 43.259), sent=clock.now)
+    await p.drive(t, start="arrive")
+    clock.now = almaty(29, 9)
+    trips = (
+        await client.get(f"{API}/archive/trips", headers=a.h, params={"from": DATE, "to": DATE})
+    ).json()
+    mine = next(x for x in trips if x["run_id"] == t["run_id"])
+    assert mine["track_m"] is not None and 900 <= mine["track_m"] - 0 <= 26_000
+    assert gps.length_m([]) is None
+
+
+async def test_old_tracks_are_deleted_but_km_stay(
+    world: Any, client: AsyncClient, clock: FakeClock, db: AsyncSession
+) -> None:
+    from app.trips import gps
+    from app.trips.models import TripRun
+
+    _, p, *_ = world
+    t = await p.trip()
+    await p.press(t["run_id"], "head")
+    for i in range(3):
+        clock.now += timedelta(seconds=10)
+        await send(client, p.h, point(clock.now, 43.25 + i * 0.001), sent=clock.now)
+    await p.drive(t, start="arrive")
+    clock.now = almaty(28, 22) + timedelta(days=90)
+    assert await gps.forget_old_points(db) == 0
+    clock.now = almaty(28, 22) + timedelta(days=92)
+    assert await gps.forget_old_points(db) == 3
+    run = await db.scalar(select(TripRun).where(TripRun.step == "done"))
+    assert run is not None and run.track_m is not None and 200 <= run.track_m <= 250
+    assert await count(db) == 0

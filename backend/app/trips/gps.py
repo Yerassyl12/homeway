@@ -7,15 +7,18 @@
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from itertools import pairwise
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock
 from app.dispatch.models import PlanTrip
+from app.geo.schemas import Point
 from app.geo.service import in_service_area
 from app.identity.models import User
+from app.routing.fake import haversine_m
 from app.shifts import rules
 from app.trips import steps
 from app.trips.models import GpsPoint, TripRun
@@ -156,3 +159,48 @@ async def on_shift_without_points(db: AsyncSession, day: date) -> list[uuid.UUID
         await db.scalars(select(GpsPoint.driver_id).where(GpsPoint.shift_date == day).distinct())
     )
     return sorted((d for d in drivers - seen if d), key=str)
+
+
+MAX_SPEED_MS = 50  # 180 км/ч: быстрее — скачок GPS, не дорога
+
+
+def length_m(points: list[tuple[datetime, float, float]]) -> int | None:
+    """Длина трека в метрах. Скачки GPS (быстрее 180 км/ч) не считаются."""
+    if len(points) < 2:
+        return None
+    total = 0.0
+    for (t1, a1, o1), (t2, a2, o2) in pairwise(points):
+        d = haversine_m(Point(lat=a1, lon=o1), Point(lat=a2, lon=o2))
+        seconds = max((t2 - t1).total_seconds(), 1)
+        if d / seconds <= MAX_SPEED_MS:
+            total += d
+    return round(total)
+
+
+async def track_m(
+    db: AsyncSession, driver_id: uuid.UUID, start: datetime, end: datetime
+) -> int | None:
+    rows = await db.execute(
+        select(GpsPoint.at, GpsPoint.lat, GpsPoint.lon)
+        .where(GpsPoint.driver_id == driver_id, GpsPoint.at.between(start, end))
+        .order_by(GpsPoint.at)
+    )
+    return length_m([(at, lat, lon) for at, lat, lon in rows])
+
+
+async def fill_tracks(db: AsyncSession, runs: list[TripRun]) -> None:
+    """Км по треку законченных рейсов — один раз, пока точки ещё хранятся."""
+    for r in runs:
+        if r.track_m is None and r.step in steps.OVER and r.driver_id and r.heading_at:
+            end = r.finished_at or r.heading_at
+            r.track_m = await track_m(db, r.driver_id, r.heading_at, end)
+
+
+async def forget_old_points(db: AsyncSession, keep_days: int = 90) -> int:
+    """Треки хранятся 90 дней; километры рейсов перед этим сохраняются."""
+    border = clock.utcnow().date() - timedelta(days=keep_days)
+    old = list(await db.scalars(select(TripRun).where(TripRun.shift_date < border)))
+    await fill_tracks(db, old)
+    result = await db.execute(delete(GpsPoint).where(GpsPoint.shift_date < border))
+    await db.commit()
+    return int(getattr(result, "rowcount", 0) or 0)

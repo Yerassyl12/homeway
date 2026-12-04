@@ -5,6 +5,8 @@ import { Button, ErrorText, Field, Hint, ScrollScreen, Title, colors } from '../
 import { prettyPhone } from '../../lib/phone'
 import { t } from '../../strings'
 import { shiftTitle } from '../shift/helpers'
+import { access, start, type Access } from '../gps/tracker'
+import { GpsGate } from '../gps/GpsGate'
 import { call, open2gis, openSettings, takePhoto } from './device'
 import { countdown, currentShift, currentTrip, hhmm, isActive, undoable, waiting } from './logic'
 import type { Kind, Trip } from './types'
@@ -103,6 +105,7 @@ export function DriverScreen() {
   const [marks, setMarks] = useState<{ run: string; came: string[] }>({ run: '', came: [] })
   const [stopping, setStopping] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [gate, setGate] = useState<{ state: Exclude<Access, 'ok'>; trip: Trip } | null>(null)
 
   const trip = currentTrip(d.trips)
   const rest = d.trips.filter((x) => x.run_id !== trip?.run_id)
@@ -132,7 +135,11 @@ export function DriverScreen() {
     }
   }
 
-  function head(x: Trip) {
+  /** Смену без GPS не начать: сначала разрешения, потом «Еду на точку». */
+  async function head(x: Trip) {
+    const state = await access()
+    if (state !== 'ok') return setGate({ state, trip: x })
+    await start()
     press(x.run_id, 'head')
     void open2gis(x.pickup)
   }
@@ -144,7 +151,7 @@ export function DriverScreen() {
     })
 
   function action(x: Trip) {
-    if (x.step === null) return <Button title={s.head} onPress={() => head(x)} />
+    if (x.step === null) return <Button title={s.head} onPress={() => void head(x)} />
     if (x.step === 'heading') {
       return (
         <>
@@ -305,7 +312,7 @@ export function DriverScreen() {
               onPress={() =>
                 Alert.alert(s.startThis(x.label), trip?.step === 'driving' ? s.startCloses : '', [
                   { text: t.common.cancel, style: 'cancel' },
-                  { text: s.head, onPress: () => head(x) },
+                  { text: s.head, onPress: () => void head(x) },
                 ])
               }
             >
@@ -314,6 +321,19 @@ export function DriverScreen() {
           )}
         </View>
       ))}
+      {gate && (
+        <GpsGate
+          state={gate.state}
+          onClose={() => setGate(null)}
+          onRetry={(next) => {
+            if (next === 'ok') {
+              const x = gate.trip
+              setGate(null)
+              void head(x)
+            } else setGate({ ...gate, state: next })
+          }}
+        />
+      )}
       {stopping && trip && (
         <StopModal
           visible

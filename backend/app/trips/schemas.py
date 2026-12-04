@@ -159,6 +159,9 @@ class VenueTripOut(BaseModel):
     car: str | None
     people: list[str]
     url: str
+    # Где машина, пока рейс идёт (решение: админ заведения видит машины своих рейсов).
+    car_lat: float | None = None
+    car_lon: float | None = None
 
 
 class LinkOut(BaseModel):

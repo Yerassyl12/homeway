@@ -14,6 +14,7 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Index,
+    Integer,
     SmallInteger,
     String,
     UniqueConstraint,
@@ -58,6 +59,8 @@ class TripRun(Base):
     )
     stopped_at: Mapped[datetime | None] = mapped_column(TS)  # «Не могу продолжать»
     stop_reason: Mapped[str | None] = mapped_column(String(300))
+    # Км по треку GPS: от «Еду на точку» до конца рейса. Считается, когда рейс закончен.
+    track_m: Mapped[int | None] = mapped_column(Integer)
 
 
 class TripLink(Base):

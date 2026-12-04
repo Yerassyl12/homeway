@@ -31,6 +31,7 @@ from app.directory.models import Employee, Vehicle, Venue
 from app.dispatch.models import Plan, PlanTrip, PlanTripStop
 from app.identity.models import User
 from app.shifts.models import NightRequestItem
+from app.trips.gps import fill_tracks
 from app.trips.models import TripRun, TripRunPerson
 
 MAX_DAYS = 92
@@ -148,6 +149,7 @@ async def trips(
     ):
         stops[trip_id].append((item, name))
     run_ids = [r.run.id for r in rows if r.run]
+    await fill_tracks(db, [r.run for r in rows if r.run])
     marks: dict[uuid.UUID, dict[uuid.UUID, tuple[str, bool]]] = defaultdict(dict)
     for p, name in await db.execute(
         select(TripRunPerson, Employee.full_name)
@@ -192,6 +194,7 @@ async def trips(
                 meeting_at=row.meeting_at,
                 planned_end_at=trip.end_at if trip else None,
                 distance_m=trip.distance_m if trip else None,
+                track_m=run.track_m if run else None,
                 step=run.step if run else None,
                 heading_at=run.heading_at if run else None,
                 arrived_at=run.arrived_at if run else None,
@@ -205,6 +208,10 @@ async def trips(
     return out
 
 
+def km_of(t: ArchiveTrip) -> int:
+    return t.track_m if t.track_m is not None else (t.distance_m or 0)
+
+
 def totals(items: list[ArchiveTrip]) -> dict[str, Any]:
     return {
         "trips": len(items),
@@ -213,7 +220,8 @@ def totals(items: list[ArchiveTrip]) -> dict[str, Any]:
         "not_marked": sum(t.step is None for t in items),
         "people_planned": sum(len(t.people) for t in items),
         "people_came": sum(p.came is True for t in items for p in t.people),
-        "distance_km": round(sum(t.distance_m or 0 for t in items) / 1000, 1),
+        # По треку, где он есть; иначе по плану.
+        "distance_km": round(sum(km_of(t) for t in items) / 1000, 1),
     }
 
 

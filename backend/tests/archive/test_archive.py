@@ -146,7 +146,7 @@ async def test_excel(world: Any, client: AsyncClient, clock: FakeClock, db: Asyn
     assert trips[0][:3] == ("Дата", "Заведение", "Рейс") and len(trips) > 3
     assert trips[1][0] == "28.11.2030"
     assert {row[10] for row in trips[1:]} >= {"завершён", "никто не вышел", "не отмечен"}
-    assert "админ" in {row[14] for row in trips[1:]}
+    assert "админ" in {row[15] for row in trips[1:]}
     people = [row for row in book["Люди"].iter_rows(values_only=True)][1:]
     assert "'=HYPERLINK(1)" in {row[1] for row in people}  # не формула
     assert ("Всего",) == next(book["Итоги"].iter_rows(min_row=2, max_col=1, values_only=True))

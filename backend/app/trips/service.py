@@ -23,6 +23,7 @@ from app.geo.schemas import Point
 from app.identity.models import Role, User
 from app.identity.phone import normalize_phone
 from app.routing.provider import RoutingProvider, RoutingUnavailable
+from app.shifts import rules
 from app.shifts.models import NightRequestItem
 from app.shifts.rules import ALMATY
 from app.trips import runs, steps
@@ -613,6 +614,14 @@ async def _late(
                         f"{name}: пора выезжать на рейс {t.label} (на точке в "
                         f"{hhmm(t.arrive_at)}), «Еду на точку» не нажато",
                     )
+            elif (
+                step == "heading" and (behind := await _late_to_pickup(db, routing, t)) is not None
+            ):
+                alert(
+                    t,
+                    f"{name} опоздает к точке примерно на {behind} мин, рейс {t.label} "
+                    f"(на точке в {hhmm(t.arrive_at)})",
+                )
             elif step == "heading" and now > t.arrive_at + GRACE:
                 alert(t, f"{name} ещё не на месте, рейс {t.label} (на точке в {hhmm(t.arrive_at)})")
             elif step == "waiting" and now > t.ready_at + steps.WAIT + GRACE:
@@ -630,6 +639,31 @@ async def _late(
                             f"(на точке в {hhmm(x.arrive_at)})",
                         )
     return out
+
+
+async def _late_to_pickup(db: AsyncSession, routing: RoutingProvider, t: PlanTrip) -> int | None:
+    """Едет к точке: успеет ли, по месту машины. None — успевает или GPS нет."""
+    from app.trips import gps  # gps использует этот модуль
+
+    if t.driver_id is None:
+        return None
+    point = await gps.last_point(db, t.driver_id, rules.current_shift(t.ready_at))
+    now = clock.utcnow()
+    if point is None or now - point.at > gps.LOST:
+        return None
+    venue = await db.get_one(Venue, t.venue_id)
+    try:
+        m = await routing.matrix(
+            [Point(lat=point.lat, lon=point.lon)],
+            [Point(lat=venue.pickup_lat, lon=venue.pickup_lon)],
+        )
+    except RoutingUnavailable:
+        return None
+    drive = m.durations_s[0][0]
+    if drive is None:
+        return None
+    late = now + timedelta(seconds=drive) - t.arrive_at
+    return -(-int(late.total_seconds()) // 60) if late > GRACE else None
 
 
 async def _drives(

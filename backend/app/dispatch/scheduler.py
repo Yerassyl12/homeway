@@ -25,6 +25,7 @@ from app.routing.cache import CachedRouting
 from app.routing.deps import routing_for
 from app.routing.provider import RoutingProvider
 from app.shifts import rules
+from app.trips import gps
 
 log = logging.getLogger("homeway.dispatch")
 PERIOD_S = 60
@@ -77,8 +78,9 @@ async def housekeeping(db: AsyncSession, last: date | None) -> date:
     today = clock.utcnow().date()
     if last != today:
         n = await archive.forget_old_photos(db, get_storage())
-        if n:
-            log.info("удалено старых фото с места: %s", n)
+        points = await gps.forget_old_points(db)
+        if n or points:
+            log.info("удалено старых фото с места: %s, точек GPS: %s", n, points)
     return today
 
 
