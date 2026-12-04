@@ -10,7 +10,18 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const plugins = [...(config.plugins ?? [])]
   plugins.push([
     'expo-build-properties',
-    { android: { usesCleartextTraffic: process.env.HOMEWAY_ALLOW_HTTP === '1' } },
+    {
+      android: {
+        usesCleartextTraffic: process.env.HOMEWAY_ALLOW_HTTP === '1',
+        // Сжатие кода (R8) вырезает базу WorkManager, на которой работают фоновые задачи GPS:
+        // приложение падало при запуске. Эти классы оставляем целиком.
+        extraProguardRules: [
+          '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
+          '-keep class androidx.work.impl.** { *; }',
+          '-keep class org.maplibre.** { *; }',
+        ].join('\n'),
+      },
+    },
   ])
   plugins.push('./plugins/withReleaseSigning')
   return {
