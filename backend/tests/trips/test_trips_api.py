@@ -70,8 +70,9 @@ class Phone:
             f"{API}/me/runs/{run}/photo", headers=self.h, files={"photo": ("a.jpg", data or jpeg())}
         )
 
-    async def drive(self, t: dict[str, Any], upto: str = "finish") -> None:
-        for kind in ("head", "arrive", "depart", "finish"):
+    async def drive(self, t: dict[str, Any], upto: str = "finish", start: str = "head") -> None:
+        kinds = ("head", "arrive", "depart", "finish")
+        for kind in kinds[kinds.index(start) :]:
             came = [s["item_id"] for s in t["stops"]] if kind == "depart" else []
             assert await self.press(t["run_id"], kind, came=came) is None
             if kind == "arrive":

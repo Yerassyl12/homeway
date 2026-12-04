@@ -518,7 +518,38 @@ async def live(db: AsyncSession, routing: RoutingProvider, day: date) -> LiveOut
         if (r := work.get(t.run_id)) is not None and r.stopped_at is not None
     ]
     alerts += await _late(db, routing, trips, work, stops, names)
+    alerts += await _gps_lost(db, plan.shift_date, trips, work, names)
     return LiveOut(runs=out, alerts=alerts, not_seen=await _not_seen(db, plan, trips, names))
+
+
+async def _gps_lost(
+    db: AsyncSession,
+    day: date,
+    trips: list[PlanTrip],
+    work: dict[uuid.UUID, TripRun],
+    names: dict[uuid.UUID, str],
+) -> list[AlertOut]:
+    from app.trips import gps  # gps использует этот модуль
+
+    out = []
+    for t in trips:
+        r = work.get(t.run_id)
+        if r is None or r.step not in steps.ACTIVE or t.driver_id is None:
+            continue
+        last = await gps.last_point(db, t.driver_id, day)
+        since = r.heading_at or clock.utcnow()
+        quiet = clock.utcnow() - (last.at if last else since)
+        if quiet > gps.LOST:
+            minutes = int(quiet.total_seconds() // 60)
+            out.append(
+                AlertOut(
+                    kind="gps",
+                    run_id=t.run_id,
+                    text=f"{names.get(t.driver_id, 'Водитель')}: GPS пропал {minutes} мин назад "
+                    f"(рейс {t.label}) — позвоните водителю",
+                )
+            )
+    return out
 
 
 async def _not_seen(

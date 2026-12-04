@@ -5,14 +5,18 @@ from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Date,
     DateTime,
+    Float,
     ForeignKey,
+    Identity,
     Index,
     SmallInteger,
     String,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -110,3 +114,23 @@ class CompanySettings(Base):
 
     id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
     contact_phone: Mapped[str] = mapped_column(String(20))
+
+
+class GpsPoint(Base):
+    """Где была машина. Только во время смены водителя; через 90 дней удаляется."""
+
+    __tablename__ = "gps_points"
+    __table_args__ = (
+        UniqueConstraint("driver_id", "at"),  # повторная отправка пачки не создаёт дублей
+        Index("ix_gps_points_shift_date", "shift_date", "driver_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    driver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    shift_date: Mapped[date] = mapped_column(Date)
+    at: Mapped[datetime] = mapped_column(TS)
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+    accuracy_m: Mapped[float | None] = mapped_column(Float)
+    speed_ms: Mapped[float | None] = mapped_column(Float)
+    received_at: Mapped[datetime] = mapped_column(TS)

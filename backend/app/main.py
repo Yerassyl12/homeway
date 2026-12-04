@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Response, status
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +26,20 @@ from app.trips.router import router as trips_router
 API_PREFIX = "/api/v1"
 
 health_router = APIRouter(tags=["health"])
+
+
+class AppVersionOut(BaseModel):
+    android_version_code: int
+    android_apk_url: str
+
+
+@health_router.get("/app/version")
+async def app_version() -> AppVersionOut:
+    """Есть ли новая версия приложения. Без входа: старое приложение должно узнать о новом."""
+    s = get_settings()
+    return AppVersionOut(
+        android_version_code=s.android_version_code, android_apk_url=s.android_apk_url
+    )
 
 
 @health_router.get("/health")

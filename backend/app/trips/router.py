@@ -11,16 +11,19 @@ from app.identity.router import client_ip
 from app.routing.cache import CachedRouting
 from app.routing.deps import Routing
 from app.shifts.service import parse_shift_date
-from app.trips import links, service
+from app.trips import gps, links, service
 from app.trips.schemas import (
     AckIn,
     ContactIn,
     ContactOut,
     EventOut,
     EventsIn,
+    GpsIn,
+    GpsOut,
     LinkOut,
     LiveOut,
     MyShiftOut,
+    PositionOut,
     PublicTripOut,
     StepIn,
     VenueTripOut,
@@ -139,3 +142,17 @@ async def venue_trips(
 @router.get("/plan-trips/{trip_id}/link")
 async def trip_link(trip_id: uuid.UUID, db: DbSession, _: CompanyAdmin) -> LinkOut:
     return LinkOut(url=await links.link_of_trip(db, trip_id))
+
+
+# --- GPS -----------------------------------------------------------------------------------------
+
+
+@router.post("/me/gps")
+async def send_gps(body: GpsIn, db: DbSession, driver: Driver) -> GpsOut:
+    """Пачка точек. Сервер сам отбрасывает точки вне смены — телефону хранить их не нужно."""
+    return await gps.receive(db, driver=driver, data=body)
+
+
+@router.get("/shifts/{shift_date}/positions")
+async def positions(shift_date: str, db: DbSession, _: CompanyAdmin) -> list[PositionOut]:
+    return await gps.positions(db, parse_shift_date(shift_date))

@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     uploads_dir: str = "var/uploads"
     # Адрес сайта, из которого собираются ссылки персоналу: <public_url>/t/<токен>.
     public_url: str = "http://localhost:5173"
+    # Последняя версия приложения Android: номер сборки и ссылка на APK. 0 — не проверять.
+    android_version_code: int = 0
+    android_apk_url: str = ""
 
     # Сервер маршрутов Valhalla (infra/docker-compose.yml, сервис routing).
     routing_url: str = "http://localhost:8002"

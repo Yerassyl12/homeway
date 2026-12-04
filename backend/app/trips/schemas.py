@@ -106,7 +106,7 @@ class LiveRunOut(BaseModel):
 
 
 class AlertOut(BaseModel):
-    kind: Literal["stopped", "late"]
+    kind: Literal["stopped", "late", "gps"]
     run_id: uuid.UUID
     text: str
 
@@ -157,3 +157,31 @@ class VenueTripOut(BaseModel):
 
 class LinkOut(BaseModel):
     url: str
+
+
+class GpsPointIn(Input):
+    at: AwareDatetime
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    accuracy_m: float | None = Field(default=None, ge=0, le=100_000)
+    speed_ms: float | None = Field(default=None, ge=0, le=100)
+
+
+class GpsIn(Input):
+    sent_at: AwareDatetime
+    points: list[GpsPointIn] = Field(min_length=1, max_length=500)
+
+
+class GpsOut(BaseModel):
+    received: int
+    kept: int  # остальные — вне смены, вне Алматы или слишком неточные
+
+
+class PositionOut(BaseModel):
+    driver_id: uuid.UUID
+    full_name: str
+    lat: float
+    lon: float
+    at: datetime
+    age_s: int
+    on_shift: bool
