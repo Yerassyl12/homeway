@@ -144,6 +144,7 @@ async def test_excel(world: Any, client: AsyncClient, clock: FakeClock, db: Asyn
     assert book.sheetnames == ["Рейсы", "Люди", "Итоги"]
     trips = list(book["Рейсы"].iter_rows(values_only=True))
     assert trips[0][:3] == ("Дата", "Заведение", "Рейс") and len(trips) > 3
+    assert trips[1][0] == "28.11.2030"
     assert {row[10] for row in trips[1:]} >= {"завершён", "никто не вышел", "не отмечен"}
     assert "админ" in {row[14] for row in trips[1:]}
     people = [row for row in book["Люди"].iter_rows(values_only=True)][1:]

@@ -1,6 +1,6 @@
 # Spec: archive — V1 (архив и отчёты)
 
-> Модуль из [CAPABILITY-MAP.md](../CAPABILITY-MAP.md). Статус: **ОДОБРЕНО** (2026-12-04).
+> Модуль из [CAPABILITY-MAP.md](../CAPABILITY-MAP.md). Статус: **ОДОБРЕНО, ВЫПОЛНЕНО** (2026-12-04).
 > Зависит от: `driver-screen`. Километры по GPS-треку — после решения по GPS; до него — по плану.
 
 ## Objective

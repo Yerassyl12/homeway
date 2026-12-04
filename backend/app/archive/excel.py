@@ -1,7 +1,7 @@
 """Выгрузка архива в Excel: «Рейсы», «Люди», «Итоги». Пишем потоком — месяц без нехватки памяти."""
 
 import io
-from datetime import datetime
+from datetime import date, datetime
 
 from openpyxl import Workbook
 from openpyxl.styles import Font
@@ -21,6 +21,10 @@ STEP = {
 
 def hhmm(moment: datetime | None) -> str:
     return moment.astimezone(ALMATY).strftime("%H:%M") if moment else ""
+
+
+def day(value: date) -> str:
+    return value.strftime("%d.%m.%Y")
 
 
 def safe(text: str | None) -> str:
@@ -68,7 +72,7 @@ def build(items: list[ArchiveTrip], summary: Summary) -> bytes:
         came = sum(p.came is True for p in t.people)
         ws.append(
             [
-                t.shift_date,
+                day(t.shift_date),
                 safe(t.venue_name),
                 safe(t.label),
                 safe(t.driver_name),
@@ -91,7 +95,7 @@ def build(items: list[ArchiveTrip], summary: Summary) -> bytes:
             answer = {True: "да", False: "нет", None: "не отмечен"}[p.came]
             ws.append(
                 [
-                    t.shift_date,
+                    day(t.shift_date),
                     safe(p.full_name),
                     safe(t.venue_name),
                     safe(t.label),

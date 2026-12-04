@@ -1,7 +1,7 @@
 # Spec: staff-link — V1 (ссылка персоналу, без GPS)
 
 > Модуль из [CAPABILITY-MAP.md](../CAPABILITY-MAP.md), основа — раздел 3.7 [project-schema.md](../project-schema.md).
-> Статус: **ОДОБРЕНО** (2026-12-04). Зависит от: `driver-screen`.
+> Статус: **ОДОБРЕНО, ВЫПОЛНЕНО** (2026-12-04). Зависит от: `driver-screen`.
 > Водитель на карте и «приедет через N минут» по GPS — после решения по GPS.
 
 ## Objective
