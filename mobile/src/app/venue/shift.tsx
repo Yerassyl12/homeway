@@ -10,6 +10,7 @@ import { AnswerCard } from '../../features/shift/AnswerCard'
 import { addItem, cancelItem, getShift, updateItem, type Shift, type ShiftItem } from '../../features/shift/api'
 import { shiftTitle, timeLeft } from '../../features/shift/helpers'
 import { TimeSheet } from '../../features/shift/TimeSheet'
+import { VenueTrips } from '../../features/shift/VenueTrips'
 import { t } from '../../strings'
 
 interface Row {
@@ -131,6 +132,8 @@ export default function ShiftScreen() {
         )}
         {venues?.length === 1 && venue && <Hint>{venue.name}</Hint>}
         {error && <ErrorText>{error}</ErrorText>}
+
+        {venue && <VenueTrips venueId={venue.id} />}
 
         {shift && <AnswerCard key={`${shift.venue_id}-${shift.answered_at}`} shift={shift} onChange={setShift} />}
 

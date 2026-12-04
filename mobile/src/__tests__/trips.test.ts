@@ -234,3 +234,17 @@ describe('outbox', () => {
     expect(b.queue.map((x) => x.kind)).toEqual(['finish'])
   })
 })
+
+describe('share text', () => {
+  it('who, when, which car and the link', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { shareText } = require('../features/shift/VenueTrips') as typeof import('../features/shift/VenueTrips')
+    const text = shareText({
+      trip_id: 't', label: 'Алма#1', meeting_at: '2026-12-01T18:10:00Z', step: null, driver_name: 'Ержан',
+      car: 'Toyota Camry, белый, 123 ABC 02', people: ['Асель', 'Болат'], url: 'https://x/t/abc',
+    })
+    expect(text).toBe(
+      'Развозка HomeWay, сбор в 23:10. Машина и водитель — по ссылке:\nАсель, Болат\nЕржан, Toyota Camry, белый, 123 ABC 02\nhttps://x/t/abc',
+    )
+  })
+})

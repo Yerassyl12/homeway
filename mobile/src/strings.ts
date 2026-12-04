@@ -118,6 +118,21 @@ export const t = {
     logoutUnsent: (n: number) =>
       `Не отправлено нажатий: ${n}. Они сохранятся в телефоне и уйдут, когда вы снова войдёте. Выйти?`,
   },
+  venueTrips: {
+    title: 'Машины на сегодня',
+    hint: 'Отправьте каждой группе её ссылку: там видно машину, водителя и когда выходить.',
+    meeting: (time: string) => `Сбор в ${time}`,
+    message: (time: string) => `Развозка HomeWay, сбор в ${time}. Машина и водитель — по ссылке:`,
+    noDriver: 'водитель ещё не назначен',
+    share: 'Поделиться ссылкой',
+    step: {
+      heading: 'едет к вам',
+      waiting: 'на месте',
+      driving: 'в пути',
+      done: 'завершён',
+      cancelled: 'отменён',
+    } as Record<string, string>,
+  },
   roles: {
     company_admin: 'Админ компании',
     venue_admin: 'Админ заведения',
