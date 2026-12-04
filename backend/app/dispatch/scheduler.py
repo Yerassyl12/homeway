@@ -14,10 +14,12 @@ import httpx
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.archive import service as archive
 from app.core import clock
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.errors import DomainError
+from app.core.storage import get_storage
 from app.dispatch import service
 from app.routing.cache import CachedRouting
 from app.routing.deps import routing_for
@@ -70,7 +72,18 @@ async def tick(db: AsyncSession, make_routing: MakeRouting) -> str | None:
     return kind
 
 
+async def housekeeping(db: AsyncSession, last: date | None) -> date:
+    """Раз в сутки: удалить фото с места старше 90 дней."""
+    today = clock.utcnow().date()
+    if last != today:
+        n = await archive.forget_old_photos(db, get_storage())
+        if n:
+            log.info("удалено старых фото с места: %s", n)
+    return today
+
+
 async def run() -> None:
+    cleaned: date | None = None
     while True:
         try:
             async with (
@@ -78,6 +91,7 @@ async def run() -> None:
                 httpx.AsyncClient(timeout=get_settings().routing_timeout_s) as http,
             ):
                 await tick(db, lambda session: routing_for(session, http))
+                cleaned = await housekeeping(db, cleaned)
         except Exception:
             log.exception("автоплан: сбой, повтор через минуту")
         await asyncio.sleep(PERIOD_S)

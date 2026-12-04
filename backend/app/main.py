@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.archive.router import router as archive_router
 from app.audit.router import router as audit_router
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -61,6 +62,7 @@ def create_app() -> FastAPI:
     app.include_router(shifts_router, prefix=API_PREFIX)
     app.include_router(dispatch_router, prefix=API_PREFIX)
     app.include_router(trips_router, prefix=API_PREFIX)
+    app.include_router(archive_router, prefix=API_PREFIX)
     return app
 
 
