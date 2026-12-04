@@ -133,6 +133,25 @@ export const t = {
       cancelled: 'отменён',
     } as Record<string, string>,
   },
+  archive: {
+    empty: 'За последние 30 смен рейсов нет.',
+    trips: (n: number) => `рейсов: ${n}`,
+    people: (came: number, all: number) => `вышли ${came} из ${all}`,
+    km: 'км',
+    byAdmin: 'завершил админ',
+    noDriver: 'без водителя',
+    didNotCome: 'не вышел',
+    times: (arrived: string, departed: string, finished: string) =>
+      `на месте ${arrived} · поехали ${departed} · завершён ${finished}`,
+    step: {
+      none: 'не отмечен',
+      heading: 'ехал на точку',
+      waiting: 'ждал людей',
+      driving: 'вёз',
+      done: 'завершён',
+      cancelled: 'никто не вышел',
+    } as Record<string, string>,
+  },
   roles: {
     company_admin: 'Админ компании',
     venue_admin: 'Админ заведения',

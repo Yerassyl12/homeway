@@ -248,3 +248,14 @@ describe('share text', () => {
     )
   })
 })
+
+describe('archive', () => {
+  it('last 30 shifts and nights newest first', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { byNight, period } = require('../features/archive/api') as typeof import('../features/archive/api')
+    expect(period(new Date('2026-12-05T02:00:00Z'))).toEqual({ from: '2026-11-05', to: '2026-12-04' })
+    const t = (d: string, id: string) => ({ shift_date: d, run_id: id }) as never
+    expect(byNight([t('2026-12-01', 'a'), t('2026-12-03', 'b'), t('2026-12-01', 'c')]).map((n) => [n.date, n.trips.length]))
+      .toEqual([['2026-12-03', 1], ['2026-12-01', 2]])
+  })
+})

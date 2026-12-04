@@ -1,6 +1,6 @@
-import { Placeholder } from '../../components/Placeholder'
-import { t } from '../../strings'
+import { ArchiveScreen } from '../../features/archive/ArchiveScreen'
+import { myArchive } from '../../features/archive/api'
 
 export default function DriverArchiveScreen() {
-  return <Placeholder title={t.tabs.archive} text={t.placeholder.archive} />
+  return <ArchiveScreen load={myArchive} forVenue={false} />
 }
