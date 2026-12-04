@@ -4,6 +4,7 @@ import { ApiError, API_BASE } from '../../api/client'
 import { prettyPhone } from '../../lib/phone'
 import { t } from '../../strings'
 import { time } from '../plan/time'
+import { MapView } from '../../components/MapView'
 
 export interface PublicTrip {
   status: 'planned' | 'heading' | 'waiting' | 'driving' | 'done' | 'cancelled' | 'removed'
@@ -19,6 +20,10 @@ export interface PublicTrip {
   color?: string | null
   has_car_photo: boolean
   has_photo: boolean
+  car_lat?: number | null
+  car_lon?: number | null
+  car_seen_s?: number | null
+  eta_min?: number | null
 }
 
 const s = t.staff
@@ -64,8 +69,23 @@ export function StaffPage({ token }: { token: string }) {
         <>
           <section className={`staff-status staff-${d.status}`} aria-live="polite">
             <h1>{s.status[d.status as Live]}</h1>
-            {d.status === 'heading' && d.arrive_at && <p>{s.arriveBy(time(d.arrive_at))}</p>}
+            {d.status === 'heading' && d.eta_min != null && (
+              <p className="staff-big">{s.eta(d.eta_min)}</p>
+            )}
+            {d.status === 'heading' && d.eta_min == null && d.arrive_at && (
+              <p>{s.arriveBy(time(d.arrive_at))}</p>
+            )}
           </section>
+          {d.car_lat != null && d.car_lon != null && (
+            <section className="staff-map" aria-label={s.map}>
+              <MapView
+                height={260}
+                markers={[
+                  { id: 'car', point: { lat: d.car_lat, lon: d.car_lon }, label: d.plate ?? s.car, color: '#1f6feb' },
+                ]}
+              />
+            </section>
+          )}
           <section className="staff-card">
             <p className="muted">{d.venue_name}</p>
             <p className="staff-big">{s.meeting(time(d.meeting_at))}</p>

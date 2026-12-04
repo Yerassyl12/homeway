@@ -3,7 +3,7 @@
 import secrets
 import time
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import status
 from sqlalchemy import select
@@ -18,9 +18,12 @@ from app.directory.access import get_venue_for
 from app.directory.drivers_service import display_plate
 from app.directory.models import Employee, Vehicle, Venue
 from app.dispatch.models import Plan, PlanTrip, PlanTripStop
+from app.geo.schemas import Point
 from app.identity.models import User
+from app.routing.provider import RoutingProvider, RoutingUnavailable
 from app.shifts import rules
 from app.shifts.models import NightRequestItem
+from app.trips.gps import last_point
 from app.trips.models import TripLink, TripRun
 from app.trips.schemas import PublicTripOut, VenueTripOut
 from app.trips.service import current_trip, published
@@ -88,7 +91,9 @@ async def _link(db: AsyncSession, token: str) -> TripLink:
     return link
 
 
-async def public(db: AsyncSession, token: str) -> PublicTripOut:
+async def public(
+    db: AsyncSession, token: str, routing: RoutingProvider | None = None
+) -> PublicTripOut:
     link = await _link(db, token)
     run = await db.get(TripRun, link.run_id)
     found = await current_trip(db, link.run_id)
@@ -116,7 +121,49 @@ async def public(db: AsyncSession, token: str) -> PublicTripOut:
             out.car = car.make_model
             out.color = car.color
             out.has_car_photo = car.photo_key is not None
+        if out.status in ("heading", "waiting"):
+            await _where(db, routing, trip, venue, out)
     return out
+
+
+FRESH = timedelta(minutes=2)
+_eta: dict[uuid.UUID, tuple[datetime, int | None]] = {}  # рейс → (когда считали, минут)
+
+
+async def _where(
+    db: AsyncSession,
+    routing: RoutingProvider | None,
+    trip: PlanTrip,
+    venue: Venue,
+    out: PublicTripOut,
+) -> None:
+    """Машина на карте и «приедет через»: по дорогам от последней точки GPS до точки забора."""
+    if trip.driver_id is None:
+        return
+    point = await last_point(db, trip.driver_id, rules.current_shift(trip.ready_at))
+    now = clock.utcnow()
+    if point is None or now - point.at > FRESH:
+        return  # GPS устарел — лучше ничего, чем неправда
+    out.car_lat, out.car_lon = round(point.lat, 5), round(point.lon, 5)
+    out.car_seen_s = int((now - point.at).total_seconds())
+    if out.status != "heading" or routing is None:
+        return
+    cached = _eta.get(trip.run_id)
+    if cached and now - cached[0] < timedelta(seconds=30):
+        out.eta_min = cached[1]
+        return
+    try:
+        m = await routing.matrix(
+            [Point(lat=point.lat, lon=point.lon)],
+            [Point(lat=venue.pickup_lat, lon=venue.pickup_lon)],
+        )
+        seconds = m.durations_s[0][0]
+        out.eta_min = None if seconds is None else max(1, -(-seconds // 60))
+    except RoutingUnavailable:
+        out.eta_min = None
+    _eta[trip.run_id] = (now, out.eta_min)
+    if len(_eta) > 5_000:
+        _eta.clear()
 
 
 async def photo(db: AsyncSession, token: str, which: str, storage: Storage) -> bytes:

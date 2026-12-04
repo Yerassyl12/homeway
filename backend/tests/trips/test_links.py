@@ -139,3 +139,30 @@ async def test_guessing_is_throttled(
     async with make_client(app, ip="10.0.0.10") as c:
         assert (await c.get(f"{API}/public/trips/t")).status_code == 404  # другой адрес — можно
     assert await db.scalar(select(TripLink)) is None
+
+
+async def test_car_on_the_map_and_minutes_to_arrive(
+    world: Any, client: AsyncClient, clock: FakeClock
+) -> None:
+    from datetime import timedelta
+
+    from tests.trips.test_gps import point, send
+
+    a, p, _, venue, _ = world
+    url = (await share(client, a.h, venue))[0]["url"]
+    assert (await page(client, url))["car_lat"] is None  # смена не начата — машины нет
+    t = await p.trip()
+    await p.press(t["run_id"], "head")
+    clock.now += timedelta(seconds=20)
+    far = point(clock.now, 43.30, 76.90)  # ~6–7 км до точки забора
+    await send(client, p.h, far, sent=clock.now)
+    seen = await page(client, url)
+    assert (seen["car_lat"], seen["car_lon"]) == (43.3, 76.9) and seen["car_seen_s"] == 0
+    assert 5 <= seen["eta_min"] <= 30
+    clock.now += timedelta(minutes=3)  # GPS замолчал — машину не показываем
+    stale = await page(client, url)
+    assert stale["car_lat"] is None and stale["eta_min"] is None
+    await send(client, p.h, point(clock.now, 43.2401, 76.9101), sent=clock.now)
+    await p.press(t["run_id"], "arrive")
+    there = await page(client, url)
+    assert there["car_lat"] is not None and there["eta_min"] is None  # на месте — «через» не нужно

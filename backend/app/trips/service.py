@@ -492,6 +492,7 @@ async def live(db: AsyncSession, routing: RoutingProvider, day: date) -> LiveOut
         r = work.get(t.run_id)
         out.append(
             LiveRunOut(
+                driver_id=t.driver_id,
                 trip_id=t.id,
                 run_id=t.run_id,
                 step=r.step if r else None,

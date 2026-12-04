@@ -93,6 +93,7 @@ class LivePersonOut(BaseModel):
 
 
 class LiveRunOut(BaseModel):
+    driver_id: uuid.UUID | None
     trip_id: uuid.UUID
     run_id: uuid.UUID
     step: Step | None
@@ -142,6 +143,11 @@ class PublicTripOut(BaseModel):
     color: str | None = None
     has_car_photo: bool = False
     has_photo: bool = False
+    # Где машина (пока водитель едет к вам или ждёт). Нет свежего GPS — пусто.
+    car_lat: float | None = None
+    car_lon: float | None = None
+    car_seen_s: int | None = None
+    eta_min: int | None = None  # «приедет через», пока едет к точке
 
 
 class VenueTripOut(BaseModel):

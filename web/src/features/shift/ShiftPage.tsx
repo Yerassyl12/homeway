@@ -15,6 +15,7 @@ import {
 } from './api'
 import { PlanTab } from '../plan/PlanTab'
 import { ContactForm } from '../trips/ContactForm'
+import { MapTab } from '../trips/MapTab'
 import { VenueShiftDialog } from './VenueShiftDialog'
 
 const BADGE: Record<VenueSummary['answer'], string> = {
@@ -98,7 +99,7 @@ function DriversTab({ date }: { date: string }) {
 
 export function ShiftPage() {
   const [date, setDate] = useState(todayShift())
-  const [tab, setTab] = useState<'venues' | 'drivers' | 'plan'>('venues')
+  const [tab, setTab] = useState<'venues' | 'drivers' | 'plan' | 'map'>('venues')
   const [open, setOpen] = useState<string | null>(null)
   const summary = useQuery({
     queryKey: ['shift-summary', date],
@@ -117,7 +118,7 @@ export function ShiftPage() {
       </header>
       <p className="muted small">{t.shift.deadlines}</p>
       <div className="tabs" role="tablist">
-        {(['venues', 'drivers', 'plan'] as const).map((value) => (
+        {(['venues', 'drivers', 'plan', 'map'] as const).map((value) => (
           <button
             key={value}
             type="button"
@@ -126,12 +127,14 @@ export function ShiftPage() {
             className={tab === value ? 'tab active' : 'tab'}
             onClick={() => setTab(value)}
           >
-            {{ venues: t.shift.venuesTab, drivers: t.shift.driversTab, plan: t.plan.tab }[value]}
+            {{ venues: t.shift.venuesTab, drivers: t.shift.driversTab, plan: t.plan.tab, map: t.map.tab }[value]}
           </button>
         ))}
       </div>
 
-      {tab === 'plan' ? (
+      {tab === 'map' ? (
+        <MapTab date={date} />
+      ) : tab === 'plan' ? (
         <PlanTab date={date} />
       ) : tab === 'drivers' ? (
         <>

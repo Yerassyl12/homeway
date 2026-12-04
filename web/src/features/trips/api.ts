@@ -4,6 +4,7 @@ export type Step = 'heading' | 'waiting' | 'driving' | 'done' | 'cancelled'
 export type Action = 'head' | 'arrive' | 'depart' | 'nobody' | 'finish' | 'back'
 
 export interface LiveRun {
+  driver_id: string | null
   trip_id: string
   run_id: string
   step: Step | null
@@ -17,7 +18,7 @@ export interface LiveRun {
 }
 
 export interface Alert {
-  kind: 'stopped' | 'late'
+  kind: 'stopped' | 'late' | 'gps'
   run_id: string
   text: string
 }

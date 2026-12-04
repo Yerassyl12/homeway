@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json } from '../../test/helpers'
 import { StaffPage, type PublicTrip } from './StaffPage'
 
+vi.mock('../../components/MapView', () => ({
+  MapView: ({ markers }: { markers: { label: string }[] }) => <p>на карте: {markers[0].label}</p>,
+}))
+
 const trip: PublicTrip = {
   status: 'waiting', venue_name: 'Алма', pickup_note: 'служебный вход', meeting_at: '2026-12-01T18:10:00Z',
   arrive_at: '2026-12-01T18:05:00Z', people: ['Асель', 'Болат'], driver_name: 'Ержан', driver_phone: '+77015551234',
@@ -36,6 +40,12 @@ describe('StaffPage', () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit | undefined]
     expect(url).toBe('/api/v1/public/trips/tok')
     expect(init).toBeUndefined() // ни токена, ни cookie
+  })
+
+  it('car on the map and minutes to arrive', async () => {
+    show(json(200, { ...trip, status: 'heading', has_photo: false, car_lat: 43.3, car_lon: 76.9, eta_min: 7 }))
+    expect(await screen.findByText('Приедет примерно через 7 мин')).toBeInTheDocument()
+    expect(screen.getByText('на карте: 123 ABC 02')).toBeInTheDocument()
   })
 
   it('driver on the way', async () => {

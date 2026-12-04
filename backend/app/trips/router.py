@@ -111,12 +111,12 @@ NO_STORE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 
 @router.get("/public/trips/{token}")
 async def public_trip(
-    token: str, request: Request, response: Response, db: DbSession
+    token: str, request: Request, response: Response, db: DbSession, routing: Routing
 ) -> PublicTripOut:
     """Без входа: только по ссылке. Чужая, старая и выдуманная ссылки выглядят одинаково."""
     links.throttle(client_ip(request))
     response.headers.update(NO_STORE)
-    return await links.public(db, token[:64])
+    return await links.public(db, token[:64], CachedRouting(routing))
 
 
 @router.get("/public/trips/{token}/{which}")
