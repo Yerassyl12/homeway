@@ -4,6 +4,7 @@
 Точки вне смены сервер отбрасывает и не хранит — место водителя в личное время никого не касается.
 """
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -28,6 +29,8 @@ from app.trips.service import published
 TAIL = timedelta(minutes=2)  # после «Рейс завершён» — пока водитель отъезжает
 LOST = timedelta(minutes=2)  # точек нет дольше — «GPS пропал»
 BAD_ACCURACY_M = 200
+
+log = logging.getLogger("homeway.gps")
 
 
 @dataclass
@@ -70,6 +73,7 @@ async def receive(db: AsyncSession, *, driver: User, data: GpsIn) -> GpsOut:
     now = clock.utcnow()
     by_day: dict[date, Window] = {}
     rows = []
+    dropped = {"вне смены": 0, "вне Алматы": 0, "неточная": 0}
     for p in data.points:
         at = steps.real_time(p.at, data.sent_at, now)
         day = rules.current_shift(at)
@@ -77,9 +81,14 @@ async def receive(db: AsyncSession, *, driver: User, data: GpsIn) -> GpsOut:
             by_day[day] = await window(db, driver.id, day)
         w = by_day[day]
         inside = w.start is not None and w.start <= at and (w.end is None or at <= w.end)
-        if not inside or not in_service_area(p.lat, p.lon):
+        if not inside:
+            dropped["вне смены"] += 1
+            continue
+        if not in_service_area(p.lat, p.lon):
+            dropped["вне Алматы"] += 1
             continue
         if p.accuracy_m is not None and p.accuracy_m > BAD_ACCURACY_M:
+            dropped["неточная"] += 1
             continue
         rows.append(
             {
@@ -102,6 +111,12 @@ async def receive(db: AsyncSession, *, driver: User, data: GpsIn) -> GpsOut:
         for shift in by_day:
             await drops.detect(db, driver.id, shift)
     await db.commit()
+    if len(rows) < len(data.points):
+        # Без координат и имени — только сколько и почему не сохранили (для разбора проблем).
+        log.warning(
+            "GPS водителя %s: пришло %d, сохранено %d, отброшено %s",
+            driver.id, len(data.points), len(rows), {k: v for k, v in dropped.items() if v},
+        )  # fmt: skip
     return GpsOut(received=len(data.points), kept=len(rows))
 
 
