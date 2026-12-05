@@ -48,6 +48,8 @@ class MyStopOut(BaseModel):
     note: str | None
     eta: datetime
     came: bool | None
+    dropped_at: datetime | None = None
+    drop_source: str | None = None  # gps | driver | admin | unconfirmed («не подтверждено GPS»)
 
 
 class MyTripOut(BaseModel):
@@ -90,6 +92,8 @@ class StepIn(Input):
 class LivePersonOut(BaseModel):
     item_id: uuid.UUID
     came: bool | None
+    dropped_at: datetime | None = None
+    drop_source: str | None = None  # gps | driver | admin | unconfirmed («не подтверждено GPS»)
 
 
 class LiveRunOut(BaseModel):

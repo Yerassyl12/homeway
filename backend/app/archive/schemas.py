@@ -8,6 +8,8 @@ class ArchivePerson(BaseModel):
     item_id: uuid.UUID
     full_name: str
     came: bool | None  # None — не отмечен
+    dropped_at: datetime | None = None
+    drop_source: str | None = None  # gps | driver | admin | unconfirmed
 
 
 class ArchiveTrip(BaseModel):

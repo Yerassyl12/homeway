@@ -97,6 +97,10 @@ async def receive(db: AsyncSession, *, driver: User, data: GpsIn) -> GpsOut:
         await db.execute(
             insert(GpsPoint).values(rows).on_conflict_do_nothing(index_elements=["driver_id", "at"])
         )
+        from app.trips import drops  # drops использует service, а service — этот модуль
+
+        for shift in by_day:
+            await drops.detect(db, driver.id, shift)
     await db.commit()
     return GpsOut(received=len(data.points), kept=len(rows))
 

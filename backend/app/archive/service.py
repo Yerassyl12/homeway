@@ -150,14 +150,14 @@ async def trips(
         stops[trip_id].append((item, name))
     run_ids = [r.run.id for r in rows if r.run]
     await fill_tracks(db, [r.run for r in rows if r.run])
-    marks: dict[uuid.UUID, dict[uuid.UUID, tuple[str, bool]]] = defaultdict(dict)
+    marks: dict[uuid.UUID, dict[uuid.UUID, tuple[str, TripRunPerson]]] = defaultdict(dict)
     for p, name in await db.execute(
         select(TripRunPerson, Employee.full_name)
         .join(NightRequestItem, NightRequestItem.id == TripRunPerson.item_id)
         .join(Employee, Employee.id == NightRequestItem.employee_id)
         .where(TripRunPerson.run_id.in_(run_ids))
     ):
-        marks[p.run_id][p.item_id] = (name, p.came)
+        marks[p.run_id][p.item_id] = (name, p)
 
     venue_ids = {r.venue_id for r in rows}
     venues = {v.id: v.name for v in await db.scalars(select(Venue).where(Venue.id.in_(venue_ids)))}
@@ -176,11 +176,26 @@ async def trips(
         mark = marks.get(run.id, {}) if run else {}
         if trip is not None:
             people = [
-                ArchivePerson(item_id=i, full_name=n, came=mark[i][1] if i in mark else None)
+                ArchivePerson(
+                    item_id=i,
+                    full_name=n,
+                    came=mark[i][1].came if i in mark else None,
+                    dropped_at=mark[i][1].dropped_at if i in mark else None,
+                    drop_source=mark[i][1].drop_source if i in mark else None,
+                )
                 for i, n in stops[trip.id]
             ]
         else:
-            people = [ArchivePerson(item_id=i, full_name=n, came=c) for i, (n, c) in mark.items()]
+            people = [
+                ArchivePerson(
+                    item_id=i,
+                    full_name=n,
+                    came=p.came,
+                    dropped_at=p.dropped_at,
+                    drop_source=p.drop_source,
+                )
+                for i, (n, p) in mark.items()
+            ]
         out.append(
             ArchiveTrip(
                 shift_date=row.day,

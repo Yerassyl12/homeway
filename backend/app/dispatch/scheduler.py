@@ -25,7 +25,7 @@ from app.routing.cache import CachedRouting
 from app.routing.deps import routing_for
 from app.routing.provider import RoutingProvider
 from app.shifts import rules
-from app.trips import gps
+from app.trips import drops, gps
 
 log = logging.getLogger("homeway.dispatch")
 PERIOD_S = 60
@@ -94,6 +94,7 @@ async def run() -> None:
             ):
                 await tick(db, lambda session: routing_for(session, http))
                 cleaned = await housekeeping(db, cleaned)
+                await drops.close_forgotten(db)
         except Exception:
             log.exception("автоплан: сбой, повтор через минуту")
         await asyncio.sleep(PERIOD_S)

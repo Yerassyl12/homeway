@@ -77,12 +77,21 @@ class TripRunPerson(Base):
     """Вышел человек или нет. Строки нет — «не отмечен»."""
 
     __tablename__ = "trip_run_people"
+    __table_args__ = (
+        CheckConstraint(
+            "drop_source IS NULL OR drop_source IN ('gps', 'driver', 'admin', 'unconfirmed')",
+            name="drop_source_allowed",
+        ),
+    )
 
     run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("trip_runs.id"), primary_key=True)
     item_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("night_request_items.id"), primary_key=True
     )
     came: Mapped[bool] = mapped_column(Boolean)
+    # Высажен: когда и кто заметил. «unconfirmed» — рейс закрылся, а GPS высадку не увидел.
+    dropped_at: Mapped[datetime | None] = mapped_column(TS)
+    drop_source: Mapped[str | None] = mapped_column(String(12))
 
 
 class TripEvent(Base):

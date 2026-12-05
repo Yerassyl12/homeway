@@ -176,6 +176,10 @@ async def _apply(db: AsyncSession, driver: User, e: EventIn, at: datetime, ip: s
     else:
         if e.kind == "depart":
             await mark(db, run, people, came)
+        if e.kind == "finish":
+            from app.trips import drops  # drops использует этот модуль
+
+            await drops.close(db, run, trip.id, at, "driver")  # запасная кнопка: довёз сам
         target = steps.TARGET[e.kind]
         run.step = target
         setattr(run, steps.TIME[target], at)
@@ -222,6 +226,9 @@ async def _close_previous(
             continue
         if other.step != "driving":
             raise steps.StepError("one_active", f"Сначала закончите рейс {other.label}")
+        from app.trips import drops  # drops использует этот модуль
+
+        await drops.close(db, other, found[0].id, at, "unconfirmed")  # забыл «Рейс завершён»
         other.step, other.finished_at = "done", at
 
 
@@ -322,6 +329,7 @@ async def my_shift(db: AsyncSession, *, driver: User, day: date) -> MyShiftOut:
     ids = [t.run_id for t, _ in rows]
     work = {r.id: r for r in await db.scalars(select(TripRun).where(TripRun.id.in_(ids)))}
     came = await _marks(db, ids)
+    rows_of = await _rows(db, ids)
     stops: dict[uuid.UUID, list[MyStopOut]] = {}
     run_of = {t.id: t.run_id for t, _ in rows}
     for stop, item, e in await db.execute(
@@ -343,6 +351,8 @@ async def my_shift(db: AsyncSession, *, driver: User, day: date) -> MyShiftOut:
                 note=note,
                 eta=stop.eta,
                 came=came.get((run_of[stop.trip_id], item.id)),
+                dropped_at=(r := rows_of.get((run_of[stop.trip_id], item.id))) and r.dropped_at,
+                drop_source=r.drop_source if r else None,
             )
         )
     trips = []
@@ -385,8 +395,15 @@ async def my_shift(db: AsyncSession, *, driver: User, day: date) -> MyShiftOut:
 async def _marks(
     db: AsyncSession, run_ids: list[uuid.UUID]
 ) -> dict[tuple[uuid.UUID, uuid.UUID], bool]:
+    rows = await _rows(db, run_ids)
+    return {k: p.came for k, p in rows.items()}
+
+
+async def _rows(
+    db: AsyncSession, run_ids: list[uuid.UUID]
+) -> dict[tuple[uuid.UUID, uuid.UUID], TripRunPerson]:
     return {
-        (p.run_id, p.item_id): p.came
+        (p.run_id, p.item_id): p
         for p in await db.scalars(select(TripRunPerson).where(TripRunPerson.run_id.in_(run_ids)))
     }
 
@@ -433,6 +450,10 @@ async def admin_step(
     else:
         run.step = steps.TARGET[data.action]
         _forget(run)
+        if data.action == "finish":
+            from app.trips import drops  # drops использует этот модуль
+
+            await drops.close(db, run, trip.id, now, "admin")
         field = steps.TIME[run.step]
         if getattr(run, field) is None:
             setattr(run, field, now)
@@ -475,6 +496,7 @@ async def live(db: AsyncSession, routing: RoutingProvider, day: date) -> LiveOut
     ids = [t.run_id for t in trips]
     work = {r.id: r for r in await db.scalars(select(TripRun).where(TripRun.id.in_(ids)))}
     came = await _marks(db, ids)
+    live_rows = await _rows(db, ids)
     stops: dict[uuid.UUID, list[PlanTripStop]] = {}
     for s in await db.scalars(
         select(PlanTripStop)
@@ -504,7 +526,12 @@ async def live(db: AsyncSession, routing: RoutingProvider, day: date) -> LiveOut
                 has_photo=r is not None and r.photo_key is not None,
                 by_admin=r is not None and r.by_admin,
                 people=[
-                    LivePersonOut(item_id=s.item_id, came=came.get((t.run_id, s.item_id)))
+                    LivePersonOut(
+                        item_id=s.item_id,
+                        came=came.get((t.run_id, s.item_id)),
+                        dropped_at=(pr := live_rows.get((t.run_id, s.item_id))) and pr.dropped_at,
+                        drop_source=pr.drop_source if pr else None,
+                    )
                     for s in stops.get(t.id, [])
                 ],
             )

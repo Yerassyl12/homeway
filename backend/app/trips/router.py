@@ -2,6 +2,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, UploadFile
+from pydantic import BaseModel
 
 from app.core.storage import Storage, get_storage
 from app.directory.photos import MAX_BYTES
@@ -11,7 +12,7 @@ from app.identity.router import client_ip
 from app.routing.cache import CachedRouting
 from app.routing.deps import Routing
 from app.shifts.service import parse_shift_date
-from app.trips import gps, links, service
+from app.trips import drops, gps, links, service
 from app.trips.schemas import (
     AckIn,
     ContactIn,
@@ -156,3 +157,16 @@ async def send_gps(body: GpsIn, db: DbSession, driver: Driver) -> GpsOut:
 @router.get("/shifts/{shift_date}/positions")
 async def positions(shift_date: str, db: DbSession, _: CompanyAdmin) -> list[PositionOut]:
     return await gps.positions(db, parse_shift_date(shift_date))
+
+
+class DropIn(BaseModel):
+    dropped: bool
+
+
+@router.post("/plan-trips/{trip_id}/people/{item_id}/drop", status_code=204)
+async def fix_drop(
+    trip_id: uuid.UUID, item_id: uuid.UUID, body: DropIn, db: DbSession, actor: CompanyAdmin
+) -> Response:
+    """Админ исправляет высадку (например, «не подтверждено GPS» → высажен)."""
+    await drops.fix(db, actor=actor, trip_id=trip_id, item_id=item_id, dropped=body.dropped)
+    return Response(status_code=204)
