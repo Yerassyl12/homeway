@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     android_apk_url: str = ""
     # Ключ Firebase для уведомлений (вне git). Нет файла — уведомления выключены.
     firebase_key_file: str = "../local/firebase/service-account.json"
+    # Выпуски обновлений приложения по воздуху (вне git).
+    updates_dir: str = "../local/updates"
 
     # Сервер маршрутов Valhalla (infra/docker-compose.yml, сервис routing).
     routing_url: str = "http://localhost:8002"
