@@ -4,6 +4,7 @@ import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { SessionProvider } from '../features/auth/session'
+import { PushSetup } from '../features/push/PushSetup'
 import { UpdateBanner } from '../features/update/UpdateBanner'
 
 export default function RootLayout() {
@@ -12,6 +13,7 @@ export default function RootLayout() {
       <SessionProvider>
         <StatusBar style="dark" />
         <UpdateBanner />
+        <PushSetup />
         <Stack screenOptions={{ headerShown: false }} />
       </SessionProvider>
     </SafeAreaProvider>

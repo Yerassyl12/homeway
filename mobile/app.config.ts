@@ -1,4 +1,8 @@
+import { existsSync } from 'node:fs'
 import type { ConfigContext, ExpoConfig } from 'expo/config'
+
+// Ключ Firebase для уведомлений — вне git (local/firebase). Нет файла — сборка без уведомлений.
+const FIREBASE = '../local/firebase/google-services.json'
 
 /**
  * Настройки поверх app.json, которые зависят от сборки.
@@ -24,11 +28,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
   ])
   plugins.push('./plugins/withReleaseSigning')
+  plugins.push(['expo-notifications', { color: '#1d4ed8', defaultChannel: 'homeway' }])
   return {
     ...config,
     name: config.name ?? 'HomeWay',
     slug: config.slug ?? 'homeway',
-    android: { ...config.android, versionCode },
+    android: {
+      ...config.android,
+      versionCode,
+      ...(existsSync(FIREBASE) ? { googleServicesFile: FIREBASE } : {}),
+    },
     ios: { ...config.ios, buildNumber: String(versionCode) },
     plugins,
   }

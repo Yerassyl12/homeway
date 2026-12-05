@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { unregisterPush } from '../push/register'
 import type { ReactNode } from 'react'
 import { Platform } from 'react-native'
 import {
@@ -109,6 +110,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const refreshToken = await tokenStorage.get()
     try {
       if (refreshToken) {
+        await unregisterPush().catch(() => undefined)
         await api<void>('/auth/logout', { method: 'POST', body: { refresh_token: refreshToken } })
       }
     } catch {
