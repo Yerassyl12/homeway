@@ -14,10 +14,10 @@ describe('push: which screen a tap opens', () => {
 })
 
 describe('over-the-air updates', () => {
-  it('checks at most once in 5 minutes', () => {
+  it("checks at most once a minute", () => {
     const { dueCheck } = jest.requireActual('../features/update/OtaBanner') as typeof import('../features/update/OtaBanner')
     expect(dueCheck(0, 1_000)).toBe(true)
-    expect(dueCheck(1_000, 1_000 + 4 * 60_000)).toBe(false)
-    expect(dueCheck(1_000, 1_000 + 5 * 60_000)).toBe(true)
+    expect(dueCheck(1_000, 1_000 + 59_000)).toBe(false)
+    expect(dueCheck(1_000, 1_000 + 60_000)).toBe(true)
   })
 })

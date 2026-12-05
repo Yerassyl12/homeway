@@ -4,9 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Updates from 'expo-updates'
 import { t } from '../../strings'
 
-const EVERY_MS = 5 * 60_000
+const EVERY_MS = 60_000
 
-/** Проверять ли снова: не чаще раза в 5 минут. */
+/** Проверять ли снова: не чаще раза в минуту. */
 export const dueCheck = (last: number, now: number) => last === 0 || now - last >= EVERY_MS
 
 /**
