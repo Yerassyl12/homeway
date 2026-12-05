@@ -7,6 +7,7 @@ export interface LiveRun {
   driver_id: string | null
   trip_id: string
   run_id: string
+  label?: string
   step: Step | null
   heading_at: string | null
   arrived_at: string | null

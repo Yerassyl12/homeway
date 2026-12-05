@@ -1,8 +1,9 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { MapView, type MapMarker } from '../../components/MapView'
 import { t } from '../../strings'
 import { getLive, type Live } from './api'
-import { age, color, positions } from './positions'
+import { DriversMap } from './DriversMap'
+import { age, color, driverInfo, positions } from './positions'
 
 const m = t.map
 
@@ -19,18 +20,16 @@ export function MapTab({ date }: { date: string }) {
     refetchInterval: 15_000,
   })
   const live = useQuery({ queryKey: ['live', date], queryFn: () => getLive(date), refetchInterval: 15_000, retry: false })
-  const list = where.data ?? []
-  const markers: MapMarker[] = list.map((p) => ({
-    id: p.driver_id,
-    point: { lat: p.lat, lon: p.lon },
-    label: p.full_name,
-    color: color(p),
-  }))
+  const list = useMemo(() => where.data ?? [], [where.data])
+  const drivers = useMemo(
+    () => list.map((p) => driverInfo(p, live.data?.runs ?? [], t.runs.step as Record<string, string>)),
+    [list, live.data],
+  )
   return (
     <div className="plan">
       {where.isPending && <p className="muted">{t.common.loading}</p>}
       {where.data && list.length === 0 && <p className="muted">{m.empty}</p>}
-      <MapView markers={markers} height={560} />
+      <DriversMap drivers={drivers} />
       {list.length > 0 && (
         <table className="table">
           <thead>

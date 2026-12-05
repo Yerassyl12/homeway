@@ -100,6 +100,7 @@ class LiveRunOut(BaseModel):
     driver_id: uuid.UUID | None
     trip_id: uuid.UUID
     run_id: uuid.UUID
+    label: str = ""
     step: Step | None
     heading_at: datetime | None
     arrived_at: datetime | None

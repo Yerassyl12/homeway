@@ -2,14 +2,14 @@ import { screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithQuery, routeFetch } from '../../test/helpers'
 import { MapTab } from './MapTab'
-import { age, color } from './positions'
+import { age, color, driverInfo, popupContent } from './positions'
 
-vi.mock('../../components/MapView', () => ({
-  MapView: ({ markers }: { markers: { id: string; label: string; color: string }[] }) => (
+vi.mock('./DriversMap', () => ({
+  DriversMap: ({ drivers }: { drivers: { id: string; name: string; color: string; status: string }[] }) => (
     <ul aria-label="карта">
-      {markers.map((m) => (
-        <li key={m.id} data-color={m.color}>
-          {m.label}
+      {drivers.map((d) => (
+        <li key={d.id} data-color={d.color}>
+          {d.name}: {d.status}
         </li>
       ))}
     </ul>
@@ -28,7 +28,7 @@ describe('MapTab', () => {
     routeFetch({
       [`GET /shifts/${D}/positions`]: [p('d1', 'Ержан', 5), p('d2', 'Самат', 300), p('d3', 'Болат', 4000, false)],
       [`GET /shifts/${D}/live`]: {
-        runs: [{ driver_id: 'd1', trip_id: 't', run_id: 'r', step: 'driving', people: [] }],
+        runs: [{ driver_id: 'd1', trip_id: 't', run_id: 'r', label: 'Алма#1', step: 'driving', people: [] }],
         alerts: [], not_seen: [],
       },
     })
@@ -38,6 +38,26 @@ describe('MapTab', () => {
     expect(screen.getByText('смена окончена')).toBeInTheDocument()
     const map = screen.getByRole('list', { name: 'карта' })
     expect(map.querySelectorAll('li')).toHaveLength(3)
+    expect(map).toHaveTextContent('Ержан: везёт')
+    expect(map).toHaveTextContent('Болат: смена окончена')
+  })
+
+  it('popup: one driver with status and trip; several in one place as a list', () => {
+    const steps = { driving: 'везёт' }
+    const runs = [{ driver_id: 'd1', label: 'Алма#1', step: 'driving' }]
+    const one = driverInfo(p('d1', 'Ержан', 5), runs, steps)
+    expect(one).toMatchObject({ status: 'везёт', trip: 'Алма#1', lost: false })
+    const box = popupContent([one])
+    expect(box.textContent).toContain('Ержан')
+    expect(box.textContent).toContain('везёт · рейс Алма#1')
+    expect(box.textContent).toContain('Последняя точка: 5 с назад')
+
+    const lost = driverInfo(p('d2', '<b>Самат</b>', 300), runs, steps)
+    const many = popupContent([one, lost, driverInfo(p('d3', 'Болат', 9, false), runs, steps)])
+    expect(many.textContent).toContain('Здесь 3 водителя:')
+    expect(many.textContent).toContain('5 мин назад — GPS пропал')
+    expect(many.querySelector('b')).toBeNull() // имя — текст, не разметка
+    expect(popupContent([one, one, one, one, one]).textContent).toContain('Здесь 5 водителей:')
   })
 
   it('colors and ages', () => {

@@ -373,6 +373,8 @@ export const t = {
     between: 'едет к следующему рейсу',
     finished: 'смена окончена',
     lost: 'GPS пропал',
+    trip: 'рейс',
+    here: (n: number) => `Здесь ${n} водител${n % 10 === 1 && n % 100 !== 11 ? 'ь' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'я' : 'ей'}:`,
     secondsAgo: (n: number) => `${n} с назад`,
     minutesAgo: (n: number) => `${n} мин назад`,
     hoursAgo: (n: number) => `${n} ч назад`,

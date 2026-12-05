@@ -872,3 +872,25 @@ textarea {
   display: grid;
   gap: 6px;
 }
+
+.driver-popup {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.driver-popup-head {
+  font-weight: 700;
+}
+
+.driver-popup-item {
+  display: grid;
+  gap: 2px;
+}
+
+.driver-popup-item + .driver-popup-item {
+  border-top: 1px solid #e3e7ec;
+  padding-top: 8px;
+}
