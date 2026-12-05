@@ -54,6 +54,29 @@ describe('DriversPage', () => {
     expect(within(ready).getByText('готов')).toBeInTheDocument()
   })
 
+  it('each driver has "Изменить" and "Удалить"; delete asks first and keeps history', async () => {
+    let items = [bare, { ...bare, id: 'd2', full_name: 'Самат' }]
+    const fetchMock = routeFetch({
+      'GET /drivers': () => json(200, { items, total: items.length }),
+      'POST /users/d1/deactivate': () => {
+        items = items.filter((d) => d.id !== 'd1')
+        return { id: 'd1', is_active: false }
+      },
+    })
+    renderWithQuery(<DriversPage />)
+    const row = (await screen.findByText('Ержан')).closest('tr')!
+    expect(within(row).getByRole('button', { name: 'Изменить' })).toBeInTheDocument()
+
+    vi.stubGlobal('confirm', vi.fn(() => false))
+    await userEvent.click(within(row).getByRole('button', { name: 'Удалить' }))
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('deactivate'))).toBe(false)
+
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    await userEvent.click(within(row).getByRole('button', { name: 'Удалить' }))
+    await waitFor(() => expect(screen.queryByText('Ержан')).not.toBeInTheDocument())
+    expect(screen.getByText('Самат')).toBeInTheDocument()
+  })
+
   it('fills home, preferred venue and vehicle in one save', async () => {
     const withAll = { ...bare, home: { lat: 43.25, lon: 76.9 }, preferred_venues: [venues.items[0]], vehicle, complete: true }
     const fetchMock = routeFetch({

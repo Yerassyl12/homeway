@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError } from '../../api/client'
 import { Pager } from '../../components/Pager'
 import { prettyPhone } from '../../lib/phone'
 import { t } from '../../strings'
 import { listDrivers, PAGE_SIZE, type Driver } from './api'
 import { DriverCard } from './DriverCard'
+import { setActive } from '../users/api'
 
 type Complete = '' | 'true' | 'false'
 
@@ -20,6 +22,15 @@ export function DriversPage() {
   const queryClient = useQueryClient()
   const [filters, setFilters] = useState({ q: '', complete: '' as Complete, offset: 0 })
   const [open, setOpen] = useState<Driver | null>(null)
+  const [removeError, setRemoveError] = useState<string | null>(null)
+  // «Удалить» = отключить: водитель пропадает из списка и не может войти,
+  // а его рейсы остаются в архиве и Excel. Вернуть — в «Пользователи» → «Включить».
+  const remove = useMutation({
+    mutationFn: (d: Driver) => setActive(d.id, false),
+    onMutate: () => setRemoveError(null),
+    onError: (e) => setRemoveError(e instanceof ApiError ? e.message : t.common.error),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['drivers'] }),
+  })
 
   const query = useQuery({
     queryKey: ['drivers', filters],
@@ -57,6 +68,11 @@ export function DriversPage() {
       </div>
 
       {query.isError && <p className="error">{t.common.error}</p>}
+      {removeError && (
+        <p className="error" role="alert">
+          {removeError}
+        </p>
+      )}
       {query.isPending && <p className="muted">{t.common.loading}</p>}
 
       {data && (
@@ -111,6 +127,14 @@ export function DriversPage() {
                     <td className="actions">
                       <button type="button" className="btn btn-small" onClick={() => setOpen(d)}>
                         {t.common.edit}
+                      </button>{' '}
+                      <button
+                        type="button"
+                        className="btn btn-small btn-danger"
+                        disabled={remove.isPending}
+                        onClick={() => window.confirm(t.drivers.confirmRemove(d.full_name)) && remove.mutate(d)}
+                      >
+                        {t.drivers.remove}
                       </button>
                     </td>
                   </tr>
