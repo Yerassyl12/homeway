@@ -864,3 +864,11 @@ textarea {
   border-radius: var(--radius);
   background: var(--surface-2, #eef4ff);
 }
+
+.address-hits {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}

@@ -47,6 +47,32 @@ describe('LocationInput', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('a written address: pick one of the variants; a street only asks to move the point', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(200, [
+        { label: 'улица Панфилова, 26', lat: 43.2601, lon: 76.945, exact: true },
+        { label: 'Панфилов көшесі, 26', lat: 43.31, lon: 76.99, exact: true },
+      ]),
+    )
+    const onValue = vi.fn()
+    render(<Harness onValue={onValue} />)
+    await userEvent.type(screen.getByRole('textbox'), 'Панфилова 26{Enter}')
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/geo/search?q=%D0%9F')
+    await userEvent.click(await screen.findByRole('button', { name: 'улица Панфилова, 26' }))
+    expect(onValue).toHaveBeenLastCalledWith({ point: { lat: 43.2601, lon: 76.945 }, source: 'address', link: null })
+    expect(screen.queryByRole('button', { name: 'Панфилов көшесі, 26' })).not.toBeInTheDocument()
+
+    fetchMock.mockResolvedValueOnce(json(200, [{ label: 'улица Панфилова', lat: 43.255, lon: 76.944, exact: false }]))
+    await userEvent.clear(screen.getByRole('textbox'))
+    await userEvent.type(screen.getByRole('textbox'), 'Панфилова 999{Enter}')
+    expect(await screen.findByText(/Дом с таким номером не нашли/)).toBeInTheDocument()
+
+    fetchMock.mockResolvedValueOnce(json(200, []))
+    await userEvent.clear(screen.getByRole('textbox'))
+    await userEvent.type(screen.getByRole('textbox'), 'Несуществующая 1{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Такой адрес не нашли')
+  })
+
   it('puts the point from a pasted 2GIS link on the map', async () => {
     fetchMock.mockResolvedValueOnce(
       json(200, {

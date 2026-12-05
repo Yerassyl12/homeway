@@ -1,10 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Image, StyleSheet, Text, View } from 'react-native'
 import { ApiError } from '../../api/client'
+import type { LocationValue } from '../../api/geo'
+import { LocationField } from '../../components/LocationField'
 import { MapPicker } from '../../components/MapPicker'
-import { ErrorText, Hint, colors } from '../../components/ui'
+import { Button, ErrorText, Field, Hint, colors } from '../../components/ui'
 import { t } from '../../strings'
-import { myDriverProfile, vehiclePhoto, type DriverProfile } from './api'
+import {
+  myDriverProfile,
+  pickCarPhoto,
+  saveMyHome,
+  uploadCarPhoto,
+  vehiclePhoto,
+  type DriverProfile,
+} from './api'
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -15,35 +24,81 @@ function Row({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** «Моя машина» и «Мой дом» в профиле водителя. Только просмотр: меняет админ компании. */
+/**
+ * «Моя машина» и «Мой дом» в профиле водителя.
+ * Фото машины и адрес дома водитель меняет сам; марку, цвет и номер — админ компании.
+ */
 export function DriverInfo() {
   const [profile, setProfile] = useState<DriverProfile | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [photo, setPhoto] = useState<string | null>(null)
 
+  const [busy, setBusy] = useState<'camera' | 'gallery' | 'home' | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [home, setHome] = useState<LocationValue | null>(null)
+  const [note, setNote] = useState('')
+
+  const apply = useCallback((p: DriverProfile) => {
+    setProfile(p)
+    if (p.vehicle?.has_photo) {
+      vehiclePhoto(p.vehicle).then(setPhoto, () => undefined) // без фото карточка всё равно полезна
+    }
+  }, [])
+
   useEffect(() => {
     let cancelled = false
     myDriverProfile().then(
-      (p) => {
-        if (cancelled) return
-        setProfile(p)
-        if (p.vehicle?.has_photo) {
-          vehiclePhoto(p.vehicle).then(
-            (uri) => !cancelled && setPhoto(uri),
-            () => undefined, // без фото карточка всё равно полезна
-          )
-        }
-      },
+      (p) => !cancelled && apply(p),
       (e: unknown) => !cancelled && setError(e instanceof ApiError ? e.message : t.common.error),
     )
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [apply])
+
+  async function changePhoto(from: 'camera' | 'gallery') {
+    setMessage(null)
+    const uri = await pickCarPhoto(from)
+    if (uri === 'denied') return setMessage(t.driver.cameraDenied)
+    if (!uri) return
+    setBusy(from)
+    try {
+      await uploadCarPhoto(uri)
+      setPhoto(uri)
+      setMessage(t.driver.photoSaved)
+      myDriverProfile().then(apply, () => undefined)
+    } catch (e) {
+      setMessage(e instanceof ApiError ? e.message : t.common.error)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function startEdit() {
+    setHome(profile?.home ? { point: profile.home, source: 'map_pin' } : null)
+    setNote(profile?.home_note ?? '')
+    setMessage(null)
+    setEditing(true)
+  }
+
+  async function saveHome() {
+    if (!home) return
+    setBusy('home')
+    try {
+      setProfile(await saveMyHome(home, note.trim() || null))
+      setEditing(false)
+      setMessage(t.driver.homeSaved)
+    } catch (e) {
+      setMessage(e instanceof ApiError ? e.message : t.common.error)
+    } finally {
+      setBusy(null)
+    }
+  }
 
   if (error) return <ErrorText>{error}</ErrorText>
   if (!profile) return null
-  const { vehicle, home } = profile
+  const { vehicle, home: savedHome } = profile
 
   return (
     <>
@@ -67,21 +122,58 @@ export function DriverInfo() {
       ) : (
         <Hint>{t.driver.noVehicle}</Hint>
       )}
+      {vehicle && (
+        <View style={styles.buttons}>
+          <Button
+            title={t.driver.takeCarPhoto}
+            variant="secondary"
+            busy={busy === 'camera'}
+            disabled={busy !== null}
+            onPress={() => void changePhoto('camera')}
+          />
+          <Button
+            title={t.driver.pickCarPhoto}
+            variant="secondary"
+            busy={busy === 'gallery'}
+            disabled={busy !== null}
+            onPress={() => void changePhoto('gallery')}
+          />
+        </View>
+      )}
+      {message && <Hint>{message}</Hint>}
 
       <Text style={styles.section}>{t.driver.home}</Text>
-      {home ? (
+      {editing ? (
         <>
-          <MapPicker point={home} height={180} />
-          {profile.home_note && <Hint>{profile.home_note}</Hint>}
+          <LocationField value={home} onChange={setHome} label={t.driver.homeAddress} />
+          <Field label={t.driver.homeNote} value={note} onChangeText={setNote} maxLength={500} />
+          <Button
+            title={t.driver.saveHome}
+            busy={busy === 'home'}
+            disabled={!home || busy !== null}
+            onPress={() => void saveHome()}
+          />
+          <Button title={t.common.cancel} variant="secondary" onPress={() => setEditing(false)} />
         </>
       ) : (
-        <Hint>{t.driver.noHome}</Hint>
+        <>
+          {savedHome ? (
+            <>
+              <MapPicker point={savedHome} height={180} />
+              {profile.home_note && <Hint>{profile.home_note}</Hint>}
+            </>
+          ) : (
+            <Hint>{t.driver.noHome}</Hint>
+          )}
+          <Button title={t.driver.changeHome} variant="secondary" onPress={startEdit} />
+        </>
       )}
     </>
   )
 }
 
 const styles = StyleSheet.create({
+  buttons: { gap: 8 },
   section: { fontSize: 18, fontWeight: '700', color: colors.text, marginTop: 6 },
   card: {
     backgroundColor: colors.surface,

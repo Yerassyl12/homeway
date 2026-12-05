@@ -67,7 +67,7 @@ describe('VenuesPage', () => {
 
     await userEvent.type(within(dialog).getByLabelText('Название'), 'Ресторан Алма')
     await userEvent.type(within(dialog).getByLabelText('Адрес'), 'пр. Достык 5')
-    await userEvent.click(within(dialog).getByPlaceholderText(/Вставьте ссылку/))
+    await userEvent.click(within(dialog).getByPlaceholderText(/вставьте ссылку 2GIS/))
     await userEvent.paste('https://go.2gis.com/RRbPt')
     await waitFor(() => expect(screen.getByTestId('marker')).toHaveTextContent('43.252993,76.924711'))
     await userEvent.click(await within(dialog).findByLabelText(/Айгерим/))
