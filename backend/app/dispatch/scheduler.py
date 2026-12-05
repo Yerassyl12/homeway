@@ -21,6 +21,7 @@ from app.core.db import SessionLocal
 from app.core.errors import DomainError
 from app.core.storage import get_storage
 from app.dispatch import service
+from app.notify.events import reminders
 from app.routing.cache import CachedRouting
 from app.routing.deps import routing_for
 from app.routing.provider import RoutingProvider
@@ -95,6 +96,7 @@ async def run() -> None:
                 await tick(db, lambda session: routing_for(session, http))
                 cleaned = await housekeeping(db, cleaned)
                 await drops.close_forgotten(db)
+                await reminders(db)
         except Exception:
             log.exception("автоплан: сбой, повтор через минуту")
         await asyncio.sleep(PERIOD_S)

@@ -367,6 +367,9 @@ async def apply(db: AsyncSession, *, actor: User, recommendation_id: uuid.UUID, 
     await db.execute(delete(Recommendation).where(Recommendation.plan_id == old.id))
     await sync(db, plan)
     await db.commit()
+    from app.notify.events import plan_published  # notify зависит от dispatch
+
+    await plan_published(db, plan)
     return await service.view(db, plan)
 
 

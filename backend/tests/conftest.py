@@ -3,7 +3,7 @@
 import asyncio
 import itertools
 import os
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -173,3 +173,27 @@ def login_as(client: AsyncClient, user_factory: UserFactory) -> LoginAs:
         return user, bearer(await login(client, user.phone))
 
     return do
+
+
+class SentPush:
+    """Подставной Google: уведомления в тестах никуда не уходят, а записываются."""
+
+    def __init__(self) -> None:
+        from app.notify.fcm import Message
+
+        self.messages: list[Message] = []
+        self.dead: set[str] = set()
+
+    async def send(self, message: Any) -> bool:
+        self.messages.append(message)
+        return message.token not in self.dead
+
+
+@pytest.fixture(autouse=True)
+def sent_push() -> Iterator[SentPush]:
+    from app.notify import service
+
+    fake = SentPush()
+    service.set_sender(fake)
+    yield fake
+    service.set_sender(None)

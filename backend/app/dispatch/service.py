@@ -544,6 +544,9 @@ async def publish(
         await sync(db, plan)
         await log(db, actor, "plan.published", "plan", plan.id, payload, ip)
         await db.commit()
+        from app.notify.events import plan_published  # notify зависит от dispatch
+
+        await plan_published(db, plan)
     return await view(db, plan)
 
 

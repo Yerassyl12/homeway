@@ -21,6 +21,7 @@ from app.dispatch.models import (
     ShiftDriverTarget,
 )
 from app.identity.models import LoginAttempt, RefreshToken, User
+from app.notify.models import Notified, PushToken
 from app.routing.closures_models import RoadClosure
 from app.shifts.models import DriverShiftAbsence, NightRequest, NightRequestItem
 from app.trips.models import (
@@ -46,12 +47,14 @@ __all__ = [
     "LoginAttempt",
     "NightRequest",
     "NightRequestItem",
+    "Notified",
     "Plan",
     "PlanAck",
     "PlanDraft",
     "PlanDriverCount",
     "PlanTrip",
     "PlanTripStop",
+    "PushToken",
     "Recommendation",
     "RefreshToken",
     "RoadClosure",

@@ -19,6 +19,7 @@ from app.dispatch.scheduler import lifespan
 from app.geo.router import router as geo_router
 from app.identity.router import router as auth_router
 from app.identity.users_router import router as users_router
+from app.notify.router import router as notify_router
 from app.routing.router import router as routing_router
 from app.shifts.router import router as shifts_router
 from app.trips.router import router as trips_router
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app)
     app.include_router(health_router, prefix=API_PREFIX)
+    app.include_router(notify_router, prefix=API_PREFIX)
     app.include_router(auth_router, prefix=API_PREFIX)
     app.include_router(users_router, prefix=API_PREFIX)
     app.include_router(audit_router, prefix=API_PREFIX)
