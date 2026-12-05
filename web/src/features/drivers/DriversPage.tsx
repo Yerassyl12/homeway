@@ -7,6 +7,8 @@ import { t } from '../../strings'
 import { listDrivers, PAGE_SIZE, type Driver } from './api'
 import { DriverCard } from './DriverCard'
 import { setActive } from '../users/api'
+import { CreateUserDialog } from '../users/CreateUserDialog'
+import { TempPasswordDialog } from '../users/TempPasswordDialog'
 
 type Complete = '' | 'true' | 'false'
 
@@ -23,6 +25,9 @@ export function DriversPage() {
   const [filters, setFilters] = useState({ q: '', complete: '' as Complete, offset: 0 })
   const [open, setOpen] = useState<Driver | null>(null)
   const [removeError, setRemoveError] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+  // Новый водитель: сначала показать временный пароль, затем открыть карточку (дом, машина).
+  const [created, setCreated] = useState<{ driver: Driver; password: string } | null>(null)
   // «Удалить» = отключить: водитель пропадает из списка и не может войти,
   // а его рейсы остаются в архиве и Excel. Вернуть — в «Пользователи» → «Включить».
   const remove = useMutation({
@@ -43,7 +48,9 @@ export function DriversPage() {
     <section>
       <header className="page-header">
         <h1>{t.drivers.title}</h1>
-        <p className="muted small">{t.drivers.createHint}</p>
+        <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+          {t.drivers.create}
+        </button>
       </header>
 
       <div className="filters">
@@ -151,6 +158,44 @@ export function DriversPage() {
         </>
       )}
 
+      {creating && (
+        <CreateUserDialog
+          fixedRole="driver"
+          title={t.drivers.createTitle}
+          onCancel={() => setCreating(false)}
+          onCreated={(name, password, id, phone) => {
+            setCreating(false)
+            void queryClient.invalidateQueries({ queryKey: ['drivers'] })
+            setCreated({
+              password,
+              driver: {
+                id,
+                full_name: name,
+                phone,
+                is_active: true,
+                home: null,
+                home_note: null,
+                location_source: null,
+                source_link: null,
+                notes: null,
+                preferred_venues: [],
+                vehicle: null,
+                complete: false,
+              },
+            })
+          }}
+        />
+      )}
+      {created && (
+        <TempPasswordDialog
+          name={created.driver.full_name}
+          password={created.password}
+          onClose={() => {
+            setOpen(created.driver) // сразу заполнить дом и машину
+            setCreated(null)
+          }}
+        />
+      )}
       {open && (
         <DriverCard
           driver={open}

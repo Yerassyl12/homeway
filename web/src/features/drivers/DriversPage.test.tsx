@@ -54,6 +54,29 @@ describe('DriversPage', () => {
     expect(within(ready).getByText('готов')).toBeInTheDocument()
   })
 
+  it('"Добавить водителя": name and phone → temporary password → the new driver card opens', async () => {
+    const fetchMock = routeFetch({
+      'GET /drivers': { items: [], total: 0 },
+      'GET /venues': venues,
+      'POST /users': () =>
+        json(201, {
+          user: { id: 'n1', full_name: 'Новый', phone: '+77011112233', role: 'driver', is_active: true },
+          temp_password: 'Temp-1234',
+        }),
+    })
+    renderWithQuery(<DriversPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Добавить водителя' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByLabelText('Роль')).not.toBeInTheDocument()
+    await userEvent.type(within(dialog).getByLabelText('Имя'), 'Новый')
+    await userEvent.type(within(dialog).getByLabelText('Телефон'), '7011112233')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Создать' }))
+    expect(await screen.findByText('Temp-1234')).toBeInTheDocument()
+    expect(sentBody(fetchMock, 'POST /users')).toMatchObject({ full_name: 'Новый', role: 'driver' })
+    await userEvent.click(screen.getByRole('button', { name: 'Я передал пароль, закрыть' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Новый')
+  })
+
   it('each driver has "Изменить" and "Удалить"; delete asks first and keeps history', async () => {
     let items = [bare, { ...bare, id: 'd2', full_name: 'Самат' }]
     const fetchMock = routeFetch({
