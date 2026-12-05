@@ -11,6 +11,8 @@ export interface Stop {
   note: string | null
   eta: string
   came: boolean | null
+  dropped_at?: string | null
+  drop_source?: 'gps' | 'driver' | 'admin' | 'unconfirmed' | null
 }
 
 export interface Trip {

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { t } from '../../strings'
 import { time } from '../plan/time'
-import { runPhoto, setStep, tripLink, type Action, type LiveRun } from './api'
+import { fixDrop, runPhoto, setStep, tripLink, type Action, type LiveRun } from './api'
 
 const r = t.runs
 
@@ -58,6 +58,10 @@ export function RunDialog({
     },
   })
   const [copied, setCopied] = useState(false)
+  const drop = useMutation({
+    mutationFn: (itemId: string) => fixDrop(run.trip_id, itemId, true),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['live', date] }),
+  })
   const copy = useMutation({
     mutationFn: async () => {
       const { url } = await tripLink(run.trip_id)
@@ -90,7 +94,8 @@ export function RunDialog({
         <fieldset className="checklist">
           <legend>{r.whoCame}</legend>
           {stops.map((s) => {
-            const known = run.people.find((p) => p.item_id === s.item_id)?.came ?? null
+            const person = run.people.find((p) => p.item_id === s.item_id)
+            const known = person?.came ?? null
             return (
               <label key={s.item_id} className="checkbox">
                 <input
@@ -107,6 +112,28 @@ export function RunDialog({
                 {s.full_name}
                 {known === null && edited === null && (
                   <span className="muted small"> {r.unmarked}</span>
+                )}
+                {person?.dropped_at && (
+                  <span className="muted small">
+                    {' '}
+                    {r.droppedAt(time(person.dropped_at), r.dropSource[person.drop_source ?? 'gps'])}
+                  </span>
+                )}
+                {person?.drop_source === 'unconfirmed' && (
+                  <>
+                    <span className="warn small"> {r.unconfirmed}</span>
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      disabled={drop.isPending}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        drop.mutate(s.item_id)
+                      }}
+                    >
+                      {r.markDropped}
+                    </button>
+                  </>
                 )}
               </label>
             )

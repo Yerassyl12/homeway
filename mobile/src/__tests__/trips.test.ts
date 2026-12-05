@@ -347,3 +347,12 @@ describe('gps', () => {
     expect(G.batteryTips('nokia')).toEqual(G.batteryTips(null))
   })
 })
+
+describe('auto drop-off in the queue view', () => {
+  it('a dropped passenger keeps its time and the step stays "driving" until the server closes the trip', () => {
+    const t = { ...trip('t1', 'driving'), stops: [{ ...stop('a'), came: true, dropped_at: '2026-12-01T18:40:00Z', drop_source: 'gps' as const }] }
+    const [out] = withQueue([t], [])
+    expect(out.step).toBe('driving')
+    expect(out.stops[0].dropped_at).toBe('2026-12-01T18:40:00Z')
+  })
+})

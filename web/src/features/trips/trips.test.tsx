@@ -52,6 +52,21 @@ describe('live trips', () => {
     await waitFor(() => expect(sentBody(mock, STEP)).toEqual({ action: 'finish', came: null }))
   })
 
+  it('shows GPS drop-offs and fixes an unconfirmed one', async () => {
+    const people = [
+      { item_id: 'a', came: true, dropped_at: '2026-12-01T18:40:00Z', drop_source: 'gps' },
+      { item_id: 'b', came: true, dropped_at: null, drop_source: 'unconfirmed' },
+    ]
+    const mock = open({ ...live, runs: [{ ...run, step: 'done', people }] }, {
+      'POST /plan-trips/t1/people/b/drop': () => new Response(null, { status: 204 }),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Управлять' }))
+    expect(screen.getByText('— высажен в 23:40 (GPS)')).toBeInTheDocument()
+    expect(screen.getByText('— не подтверждено GPS')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Высажен' }))
+    await waitFor(() => expect(sentBody(mock, 'POST /plan-trips/t1/people/b/drop')).toEqual({ dropped: true }))
+  })
+
   it('admin marks who came and steps back', async () => {
     const mock = open(live, { [STEP]: () => new Response(null, { status: 204 }) })
     await userEvent.click(await screen.findByRole('button', { name: 'Управлять' }))

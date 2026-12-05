@@ -14,7 +14,12 @@ export interface LiveRun {
   finished_at: string | null
   has_photo: boolean
   by_admin: boolean
-  people: { item_id: string; came: boolean | null }[]
+  people: {
+    item_id: string
+    came: boolean | null
+    dropped_at?: string | null
+    drop_source?: 'gps' | 'driver' | 'admin' | 'unconfirmed' | null
+  }[]
 }
 
 export interface Alert {
@@ -51,3 +56,6 @@ export const putContact = (phone: string) =>
   api<Contact>('/company/contact', { method: 'PUT', body: { phone } })
 
 export const tripLink = (tripId: string) => api<{ url: string }>(`/plan-trips/${tripId}/link`)
+
+export const fixDrop = (tripId: string, itemId: string, dropped: boolean) =>
+  api<void>(`/plan-trips/${tripId}/people/${itemId}/drop`, { method: 'POST', body: { dropped } })

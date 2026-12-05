@@ -43,6 +43,7 @@ function Person({
         <Text style={styles.name}>
           {stop.full_name}
           {step === 'driving' && stop.came === false ? ` — ${s.didNotCome}` : ''}
+          {stop.dropped_at ? ` — ${s.droppedAt(hhmm(stop.dropped_at))}` : ''}
         </Text>
         {stop.note ? <Text style={styles.small}>{stop.note}</Text> : null}
         {stop.phone ? (
@@ -56,7 +57,7 @@ function Person({
           </Pressable>
         ) : null}
       </View>
-      {step === 'driving' && stop.came !== false && (
+      {step === 'driving' && stop.came !== false && !stop.dropped_at && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={s.routeTo(stop.full_name)}
@@ -194,7 +195,26 @@ export function DriverScreen() {
         </>
       )
     }
-    return <Button title={s.finish} onPress={() => press(x.run_id, 'finish')} />
+    // Высадку отмечает GPS, рейс закроется сам. Кнопка — запасная, на случай если GPS подвёл.
+    return (
+      <>
+        <Hint>{s.autoDrop}</Hint>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={s.finish}
+          hitSlop={8}
+          onPress={() =>
+            Alert.alert(s.finish, s.finishConfirm, [
+              { text: t.common.cancel, style: 'cancel' },
+              { text: s.finish, onPress: () => press(x.run_id, 'finish') },
+            ])
+          }
+          style={styles.spare}
+        >
+          <Text style={styles.spareText}>{s.finishSpare}</Text>
+        </Pressable>
+      </>
+    )
   }
 
   return (
@@ -403,6 +423,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#e3edfc',
   },
   gisText: { fontSize: 16, fontWeight: '700', color: colors.primary },
+  spare: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 12 },
+  spareText: { fontSize: 15, color: colors.muted, textDecorationLine: 'underline' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
