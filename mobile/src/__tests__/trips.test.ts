@@ -1,6 +1,6 @@
 import { ApiError } from '../api/client'
 import {
-  afterAnswer, countdown, currentShift, currentTrip, gisApp, hhmm, nextBatch, routeLink, toDrop, undoable, waiting,
+  afterAnswer, countdown, currentShift, currentTrip, gisApp, hhmm, nextBatch, departLink, routeLink, toDrop, undoable, waiting,
   withQueue,
   type Answer,
 } from '../features/trips/logic'
@@ -372,6 +372,11 @@ describe('full route in 2GIS', () => {
     expect(toDrop(base).map((s) => s.item_id)).toEqual(['a', 'c'])
     expect(routeLink(base, next)).toBe(`${P}76.9%2C43.2%7C76.91%2C43.25%7C76.93%2C43.25%7C76.8%2C43.3`)
     expect(routeLink(base, null)).toBe(`${P}76.9%2C43.2%7C76.91%2C43.25%7C76.93%2C43.25`)
+  })
+
+  it('"Выезжаем" opens the route through the homes of those marked as came', () => {
+    const fresh = { ...base, stops: [home('a', 76.91), home('b', 76.92), home('c', 76.93)] }
+    expect(departLink(fresh, ['a', 'c'], null)).toBe(`${P}76.9%2C43.2%7C76.91%2C43.25%7C76.93%2C43.25`)
   })
 
   it('on the way: from where the driver is, only those still in the car', () => {

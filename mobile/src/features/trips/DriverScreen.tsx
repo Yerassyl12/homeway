@@ -14,6 +14,7 @@ import {
   currentTrip,
   hhmm,
   isActive,
+  departLink,
   routeLink,
   toDrop,
   undoable,
@@ -209,7 +210,10 @@ export function DriverScreen() {
             <Button
               title={s.depart(came.length, x.stops.length)}
               disabled={!w.canDepart}
-              onPress={() => press(x.run_id, 'depart', { came })}
+              onPress={() => {
+                press(x.run_id, 'depart', { came })
+                void openLink(departLink(x, came, next ?? null)) // сразу весь маршрут с остановками
+              }}
             />
           )}
         </>

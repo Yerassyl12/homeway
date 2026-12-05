@@ -1,8 +1,9 @@
 /** Чистая логика экрана водителя: что показать и что отправить. Без React и сети. */
 import type { Kind, Press, Shift, Step, Trip } from './types'
 
-/** Сколько нажатие можно отменить. «Еду» открывает 2GIS — надо успеть вернуться. «Не могу» — срочно. */
-export const undoMs = (kind: Kind) => (kind === 'stop' ? 0 : kind === 'head' ? 30_000 : 10_000)
+/** Сколько нажатие можно отменить. «Еду» и «Выезжаем» открывают 2GIS — надо успеть вернуться. «Не могу» — срочно. */
+export const undoMs = (kind: Kind) =>
+  kind === 'stop' ? 0 : kind === 'head' || kind === 'depart' ? 30_000 : 10_000
 
 const TARGET: Record<Exclude<Kind, 'stop'>, Step> = {
   head: 'heading',
@@ -145,6 +146,13 @@ export function routeLink(trip: Trip, next: Trip | null): string {
   const parts = points.map((p) => `${p.lon}%2C${p.lat}`)
   return `https://2gis.kz/almaty/directions/points/${trip.step === 'driving' ? '%7C' : ''}${parts.join('%7C')}`
 }
+
+/** «Выезжаем»: маршрут от заведения через дома тех, кого отметили «вышел». */
+export const departLink = (trip: Trip, came: string[], next: Trip | null) =>
+  routeLink(
+    { ...trip, step: 'waiting', stops: trip.stops.map((s) => ({ ...s, came: came.includes(s.item_id) })) },
+    next,
+  )
 
 /** Показывать ли сохранённые рейсы: они должны быть от той же смены. */
 export const sameShift = (saved: Shift | null, date: string) =>
