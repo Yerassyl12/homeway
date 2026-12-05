@@ -101,6 +101,7 @@ class LiveRunOut(BaseModel):
     trip_id: uuid.UUID
     run_id: uuid.UUID
     label: str = ""
+    arrive_at: datetime | None = None  # быть на точке (по плану)
     step: Step | None
     heading_at: datetime | None
     arrived_at: datetime | None

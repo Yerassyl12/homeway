@@ -27,6 +27,17 @@ export function age(seconds: number): string {
   return m.hoursAgo(Math.floor(seconds / 3600))
 }
 
+function details(run: LiveRunBrief): string | null {
+  const parts: string[] = []
+  if (run.arrive_at) {
+    const time = new Date(run.arrive_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Almaty' })
+    parts.push(m.arriveAt(time))
+  }
+  const riding = (run.people ?? []).filter((x) => x.came !== false).length
+  if (run.people?.length) parts.push(m.people(riding))
+  return parts.length ? parts.join(' · ') : null
+}
+
 /** Что показать в окошке водителя на карте. */
 export interface DriverInfo {
   id: string
@@ -36,6 +47,8 @@ export interface DriverInfo {
   color: string
   status: string
   trip: string | null
+  /** «на точке в 22:35 · пассажиров: 2» */
+  tripDetails: string | null
   seen: string
   lost: boolean
 }
@@ -43,7 +56,9 @@ export interface DriverInfo {
 interface LiveRunBrief {
   driver_id: string | null
   label?: string
+  arrive_at?: string | null
   step: string | null
+  people?: { came: boolean | null }[]
 }
 
 export function driverInfo(p: Position, runs: LiveRunBrief[], stepName: Record<string, string>): DriverInfo {
@@ -57,6 +72,7 @@ export function driverInfo(p: Position, runs: LiveRunBrief[], stepName: Record<s
     color: color(p),
     status: !p.on_shift ? m.finished : run?.step ? (stepName[run.step] ?? run.step) : m.between,
     trip: p.on_shift ? run?.label || null : null,
+    tripDetails: p.on_shift && run ? details(run) : null,
     seen: age(p.age_s),
     lost,
   }
@@ -78,11 +94,13 @@ export function popupContent(drivers: DriverInfo[]): HTMLElement {
     const name = document.createElement('strong')
     name.textContent = d.name
     const status = document.createElement('div')
-    status.textContent = d.trip ? `${d.status} · ${m.trip} ${d.trip}` : d.status
+    status.textContent = d.status
+    const trip = document.createElement('div')
+    trip.textContent = d.trip ? `${m.trip} ${d.trip}${d.tripDetails ? ` · ${d.tripDetails}` : ''}` : ''
     const seen = document.createElement('div')
     seen.className = d.lost ? 'error small' : 'muted small'
     seen.textContent = `${m.seen}: ${d.seen}${d.lost ? ` — ${m.lost}` : ''}`
-    item.append(name, status, seen)
+    item.append(name, status, ...(d.trip ? [trip] : []), seen)
     box.append(item)
   }
   return box

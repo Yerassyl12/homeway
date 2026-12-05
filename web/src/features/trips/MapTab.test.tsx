@@ -44,12 +44,15 @@ describe('MapTab', () => {
 
   it('popup: one driver with status and trip; several in one place as a list', () => {
     const steps = { driving: 'везёт' }
-    const runs = [{ driver_id: 'd1', label: 'Алма#1', step: 'driving' }]
+    const runs = [
+      { driver_id: 'd1', label: 'Алма#1', step: 'driving', arrive_at: '2026-12-04T16:55:00Z', people: [{ came: true }, { came: false }, { came: null }] },
+    ]
     const one = driverInfo(p('d1', 'Ержан', 5), runs, steps)
-    expect(one).toMatchObject({ status: 'везёт', trip: 'Алма#1', lost: false })
+    expect(one).toMatchObject({ status: 'везёт', trip: 'Алма#1', tripDetails: 'на точке в 21:55 · пассажиров: 2', lost: false })
     const box = popupContent([one])
     expect(box.textContent).toContain('Ержан')
-    expect(box.textContent).toContain('везёт · рейс Алма#1')
+    expect(box.textContent).toContain('везёт')
+    expect(box.textContent).toContain('Рейс Алма#1')
     expect(box.textContent).toContain('Последняя точка: 5 с назад')
 
     const lost = driverInfo(p('d2', '<b>Самат</b>', 300), runs, steps)

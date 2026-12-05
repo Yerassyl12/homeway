@@ -519,6 +519,7 @@ async def live(db: AsyncSession, routing: RoutingProvider, day: date) -> LiveOut
                 trip_id=t.id,
                 run_id=t.run_id,
                 label=t.label,
+                arrive_at=t.arrive_at,
                 step=r.step if r else None,
                 heading_at=r.heading_at if r else None,
                 arrived_at=r.arrived_at if r else None,
