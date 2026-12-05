@@ -95,13 +95,13 @@ describe('RoadMapPage', () => {
     await userEvent.click(within(form).getByLabelText('На несколько дней'))
     const date = within(form).getByLabelText('До какого дня')
     await userEvent.clear(date)
-    await userEvent.type(date, '2026-12-05')
+    await userEvent.type(date, '2030-12-05') // далеко в будущем: форма разрешает только с завтрашнего дня
     await userEvent.click(within(form).getByRole('button', { name: 'Отметить перекрытие' }))
 
     await waitFor(() =>
       expect(sentBody(fetchMock, 'POST /road-closures')).toMatchObject({
         until: 'date',
-        ends_at: '2026-12-05T18:59:00.000Z',
+        ends_at: '2030-12-05T18:59:00.000Z',
       }),
     )
   })
