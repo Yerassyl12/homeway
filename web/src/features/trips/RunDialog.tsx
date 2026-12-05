@@ -1,41 +1,34 @@
-import { useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ApiError } from "../../api/client";
-import { t } from "../../strings";
-import { time } from "../plan/time";
-import {
-  fixDrop,
-  runPhoto,
-  setStep,
-  tripLink,
-  type Action,
-  type LiveRun,
-} from "./api";
+import { useEffect, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ApiError } from '../../api/client'
+import { t } from '../../strings'
+import { time } from '../plan/time'
+import { fixDrop, runPhoto, setStep, tripLink, type Action, type LiveRun } from './api'
 
-const r = t.runs;
+const r = t.runs
 
 function Photo({ runId }: { runId: string }) {
-  const [url, setUrl] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
-    let objectUrl: string | null = null;
-    let cancelled = false;
+    let objectUrl: string | null = null
+    let cancelled = false
     runPhoto(runId).then(
       (blob) => {
-        if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
+        if (cancelled) return
+        objectUrl = URL.createObjectURL(blob)
+        setUrl(objectUrl)
       },
       () => undefined,
-    );
+    )
     return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [runId]);
-  return url ? <img className="run-photo" src={url} alt={r.photo} /> : null;
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [runId])
+  return url ? <img className="run-photo" src={url} alt={r.photo} /> : null
 }
 
-const ACTIONS: Action[] = ["head", "arrive", "depart", "finish", "nobody"];
+const ACTIONS: Action[] = ['head', 'arrive', 'depart', 'finish', 'nobody']
 
 /** Управление рейсом: админ компании ставит любой шаг, без таймера и фото. */
 export function RunDialog({
@@ -45,63 +38,55 @@ export function RunDialog({
   run,
   onClose,
 }: {
-  date: string;
-  label: string;
-  stops: { item_id: string; full_name: string }[];
-  run: LiveRun;
-  onClose: () => void;
+  date: string
+  label: string
+  stops: { item_id: string; full_name: string }[]
+  run: LiveRun
+  onClose: () => void
 }) {
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
   // null — админ отметки не трогал: показываем то, что пришло от водителя.
-  const [edited, setEdited] = useState<string[] | null>(null);
-  const came = edited ?? run.people.filter((p) => p.came).map((p) => p.item_id);
+  const [edited, setEdited] = useState<string[] | null>(null)
+  const came = edited ?? run.people.filter((p) => p.came).map((p) => p.item_id)
   const step = useMutation({
     mutationFn: (action: Action) => setStep(run.trip_id, action, edited),
     onSuccess: () => setEdited(null),
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["live", date] });
-      await queryClient.invalidateQueries({ queryKey: ["plan", date] });
-      await queryClient.invalidateQueries({
-        queryKey: ["recommendations", date],
-      });
+      await queryClient.invalidateQueries({ queryKey: ['live', date] })
+      await queryClient.invalidateQueries({ queryKey: ['plan', date] })
+      await queryClient.invalidateQueries({ queryKey: ['recommendations', date] })
     },
-  });
-  const [copied, setCopied] = useState(false);
+  })
+  const [copied, setCopied] = useState(false)
   const drop = useMutation({
     mutationFn: (itemId: string) => fixDrop(run.trip_id, itemId, true),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: ["live", date] }),
-  });
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['live', date] }),
+  })
   const copy = useMutation({
     mutationFn: async () => {
-      const { url } = await tripLink(run.trip_id);
-      await navigator.clipboard.writeText(url);
+      const { url } = await tripLink(run.trip_id)
+      await navigator.clipboard.writeText(url)
     },
     onSuccess: () => setCopied(true),
-  });
+  })
   const times: [string, string | null][] = [
     [r.times.heading, run.heading_at],
     [r.times.waiting, run.arrived_at],
     [r.times.driving, run.departed_at],
     [r.times.done, run.finished_at],
-  ];
+  ]
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-    >
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={label}>
       <div className="card modal modal-wide">
         <h2>{label}</h2>
         <p>
-          {r.now}: <strong>{r.step[run.step ?? "planned"]}</strong>{" "}
+          {r.now}: <strong>{r.step[run.step ?? 'planned']}</strong>{' '}
           {run.by_admin && <span className="badge badge-off">{r.byAdmin}</span>}
         </p>
         <ul className="run-times">
           {times.map(([name, at]) => (
             <li key={name}>
-              {name}: {at ? time(at) : "—"}
+              {name}: {at ? time(at) : '—'}
             </li>
           ))}
         </ul>
@@ -109,8 +94,8 @@ export function RunDialog({
         <fieldset className="checklist">
           <legend>{r.whoCame}</legend>
           {stops.map((s) => {
-            const person = run.people.find((p) => p.item_id === s.item_id);
-            const known = person?.came ?? null;
+            const person = run.people.find((p) => p.item_id === s.item_id)
+            const known = person?.came ?? null
             return (
               <label key={s.item_id} className="checkbox">
                 <input
@@ -130,14 +115,11 @@ export function RunDialog({
                 )}
                 {person?.dropped_at && (
                   <span className="muted small">
-                    {" "}
-                    {r.droppedAt(
-                      time(person.dropped_at),
-                      r.dropSource[person.drop_source ?? "gps"],
-                    )}
+                    {' '}
+                    {r.droppedAt(time(person.dropped_at), r.dropSource[person.drop_source ?? 'gps'])}
                   </span>
                 )}
-                {person?.drop_source === "unconfirmed" && (
+                {person?.drop_source === 'unconfirmed' && (
                   <>
                     <span className="warn small"> {r.unconfirmed}</span>
                     <button
@@ -145,8 +127,8 @@ export function RunDialog({
                       className="btn btn-small"
                       disabled={drop.isPending}
                       onClick={(e) => {
-                        e.preventDefault();
-                        drop.mutate(s.item_id);
+                        e.preventDefault()
+                        drop.mutate(s.item_id)
                       }}
                     >
                       {r.markDropped}
@@ -154,14 +136,12 @@ export function RunDialog({
                   </>
                 )}
               </label>
-            );
+            )
           })}
         </fieldset>
         {step.error && (
           <p className="error" role="alert">
-            {step.error instanceof ApiError
-              ? step.error.message
-              : t.common.error}
+            {step.error instanceof ApiError ? step.error.message : t.common.error}
           </p>
         )}
         <div className="plan-actions">
@@ -169,12 +149,10 @@ export function RunDialog({
             <button
               key={a}
               type="button"
-              className={`btn ${a === "finish" ? "btn-primary" : a === "nobody" ? "btn-danger" : ""}`}
+              className={`btn ${a === 'finish' ? 'btn-primary' : a === 'nobody' ? 'btn-danger' : ''}`}
               disabled={step.isPending}
               onClick={() =>
-                (a !== "nobody" ||
-                  window.confirm(t.plan.confirmNobody(label))) &&
-                step.mutate(a)
+                (a !== 'nobody' || window.confirm(t.plan.confirmNobody(label))) && step.mutate(a)
               }
             >
               {r.action[a]}
@@ -184,7 +162,7 @@ export function RunDialog({
             type="button"
             className="btn"
             disabled={step.isPending || run.step === null}
-            onClick={() => step.mutate("back")}
+            onClick={() => step.mutate('back')}
           >
             {r.action.back}
           </button>
@@ -192,12 +170,7 @@ export function RunDialog({
         <div className="modal-actions">
           {copied && <span className="ok">{r.copied}</span>}
           {copy.error && <span className="error">{t.common.error}</span>}
-          <button
-            type="button"
-            className="btn"
-            disabled={copy.isPending}
-            onClick={() => copy.mutate()}
-          >
+          <button type="button" className="btn" disabled={copy.isPending} onClick={() => copy.mutate()}>
             {r.copyLink}
           </button>
           <button type="button" className="btn" onClick={onClose}>
@@ -206,5 +179,5 @@ export function RunDialog({
         </div>
       </div>
     </div>
-  );
+  )
 }
