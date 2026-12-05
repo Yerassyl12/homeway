@@ -75,7 +75,7 @@ class VenueAdmin(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
-LOCATION_SOURCES = "location_source IN ('2gis_link', 'coordinates', 'map_pin')"
+LOCATION_SOURCES = "location_source IN ('2gis_link', 'coordinates', 'map_pin', 'address')"
 
 
 class Employee(Base):

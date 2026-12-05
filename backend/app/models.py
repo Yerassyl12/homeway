@@ -20,6 +20,7 @@ from app.dispatch.models import (
     Recommendation,
     ShiftDriverTarget,
 )
+from app.geo.models import Address
 from app.identity.models import LoginAttempt, RefreshToken, User
 from app.notify.models import Notified, PushToken
 from app.routing.closures_models import RoadClosure
@@ -35,6 +36,7 @@ from app.trips.models import (
 )
 
 __all__ = [
+    "Address",
     "AuditEvent",
     "Base",
     "CompanySettings",

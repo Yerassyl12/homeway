@@ -224,8 +224,9 @@ async def test_api_errors_and_permissions(client: AsyncClient, login_as: LoginAs
     assert bad.status_code == 422
     assert bad.json()["error"]["code"] == "location_not_found"
 
-    forbidden = await client.post("/api/v1/geo/parse", headers=driver, json={"text": "43.2,76.9"})
-    assert forbidden.status_code == 403
+    # Водитель тоже вводит адрес — свой дом (решено 2026-12-05)
+    allowed = await client.post("/api/v1/geo/parse", headers=driver, json={"text": "43.2,76.9"})
+    assert allowed.status_code == 200
     anon = await client.post("/api/v1/geo/parse", json={"text": "43.2,76.9"})
     assert anon.status_code == 401
 

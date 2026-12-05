@@ -249,3 +249,39 @@ async def test_permissions(
         r = await client.put(f"/api/v1/drivers/{owner.id}/vehicle", headers=headers, json=CAR)
         assert r.status_code == 403
     assert (await client.get("/api/v1/me/driver-profile", headers=venue_admin)).status_code == 403
+
+
+async def test_driver_sets_own_home_and_car_photo(
+    client: AsyncClient,
+    login_as: LoginAs,
+    user_factory: UserFactory,
+    storage: LocalStorage,
+    db: AsyncSession,
+) -> None:
+    _, admin = await login_as(Role.COMPANY_ADMIN)
+    driver = await user_factory(Role.DRIVER)
+    me = bearer(await login(client, driver.phone))
+    files = {"photo": ("car.jpg", jpeg(), "image/jpeg")}
+
+    no_car = await client.put("/api/v1/me/vehicle/photo", headers=me, files=files)
+    assert no_car.status_code == 409  # машину заводит админ
+    await client.put(f"/api/v1/drivers/{driver.id}/vehicle", headers=admin, json=CAR)
+    photo = await client.put("/api/v1/me/vehicle/photo", headers=me, files=files)
+    assert photo.status_code == 200 and photo.json()["vehicle"]["has_photo"] is True
+
+    home = {"point": {"lat": 43.25, "lon": 76.94}, "source": "address"}
+    r = await client.put(
+        "/api/v1/me/home", headers=me, json={"home": home, "home_note": "3 подъезд"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["home"] == home["point"] and r.json()["home_note"] == "3 подъезд"
+    far = {"point": {"lat": 51.1, "lon": 71.4}, "source": "map_pin"}  # Астана — не наш город
+    assert (await client.put("/api/v1/me/home", headers=me, json={"home": far})).status_code == 422
+    assert (
+        await client.put("/api/v1/me/home", headers=admin, json={"home": home})
+    ).status_code == 403
+
+    actions = set(
+        await db.scalars(select(AuditEvent.action).where(AuditEvent.actor_user_id == driver.id))
+    )
+    assert {"vehicle.photo_updated", "driver.home_updated"} <= actions

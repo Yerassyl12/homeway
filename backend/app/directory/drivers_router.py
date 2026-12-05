@@ -2,11 +2,12 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response, UploadFile
+from pydantic import BaseModel
 
 from app.core.storage import Storage, get_storage
 from app.directory import drivers_service as service
 from app.directory.photos import MAX_BYTES
-from app.directory.schemas import DriverOut, DriverProfileIn, ListOut, VehicleIn
+from app.directory.schemas import DriverOut, DriverProfileIn, ListOut, Location, Note, VehicleIn
 from app.identity.deps import CompanyAdmin, DbSession, Driver, current_user
 from app.identity.models import User
 from app.identity.router import client_ip
@@ -90,3 +91,27 @@ async def get_vehicle_photo(
 @router.get("/me/driver-profile")
 async def my_driver_profile(db: DbSession, user: Driver) -> DriverOut:
     return await service.get_driver(db, user.id)
+
+
+class MyHomeIn(BaseModel):
+    home: Location
+    home_note: Note | None = None
+
+
+@router.put("/me/home")
+async def put_my_home(body: MyHomeIn, request: Request, db: DbSession, user: Driver) -> DriverOut:
+    """Водитель сам меняет адрес дома (после смены его везут/он едет сюда)."""
+    return await service.put_my_home(
+        db, driver=user, home=body.home, home_note=body.home_note, ip=client_ip(request)
+    )
+
+
+@router.put("/me/vehicle/photo")
+async def put_my_vehicle_photo(
+    photo: UploadFile, request: Request, db: DbSession, user: Driver, storage: StorageDep
+) -> DriverOut:
+    """Водитель сам загружает фото своей машины — без одобрения админа (решено 2026-12-05)."""
+    data = await photo.read(MAX_BYTES + 1)
+    return await service.put_vehicle_photo(
+        db, actor=user, user_id=user.id, data=data, storage=storage, ip=client_ip(request)
+    )

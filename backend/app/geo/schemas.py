@@ -7,6 +7,7 @@ class LocationSource(StrEnum):
     TWOGIS_LINK = "2gis_link"
     COORDINATES = "coordinates"
     MAP_PIN = "map_pin"
+    ADDRESS = "address"  # нашли по написанному адресу (поиск по карте OpenStreetMap)
 
 
 class Point(BaseModel):

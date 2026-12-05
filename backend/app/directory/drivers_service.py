@@ -17,6 +17,7 @@ from app.directory.photos import process_photo
 from app.directory.schemas import (
     DriverOut,
     DriverProfileIn,
+    Location,
     VehicleIn,
     VehicleOut,
     VenueBriefOut,
@@ -321,6 +322,35 @@ async def put_vehicle(
         )
         await db.commit()
     return await get_driver(db, user.id)
+
+
+async def put_my_home(
+    db: AsyncSession, *, driver: User, home: Location, home_note: str | None, ip: str
+) -> DriverOut:
+    """Водитель сам меняет адрес дома. Остальное (предпочтения, заметки) — только админ."""
+    ensure_in_service_area(home.point)
+    profile = await _profile(db, driver.id, create=True)
+    assert profile is not None  # noqa: S101 — create=True всегда возвращает профиль
+    old = (
+        Point(lat=profile.home_lat, lon=profile.home_lon)
+        if profile.home_lat is not None and profile.home_lon is not None
+        else None
+    )
+    profile.home_lat, profile.home_lon = home.point.lat, home.point.lon
+    profile.location_source = home.source
+    profile.source_link = home.link if home.source == LocationSource.TWOGIS_LINK else None
+    profile.home_note = home_note or None
+    await record_event(
+        db,
+        actor=driver,
+        action="driver.home_updated",
+        entity_type="driver",
+        entity_id=str(driver.id),
+        payload={"home": [rounded(old), rounded(home.point)], "by": "driver"},
+        ip=ip,
+    )
+    await db.commit()
+    return await get_driver(db, driver.id)
 
 
 async def put_vehicle_photo(
