@@ -852,3 +852,15 @@ textarea {
   overflow: hidden;
   border: 1px solid var(--border);
 }
+
+.notify-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  background: var(--surface-2, #eef4ff);
+}

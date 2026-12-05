@@ -395,6 +395,8 @@ export const t = {
     byAdmin: 'отметил админ',
     photo: 'Фото на точке',
     whoCame: 'Кто вышел',
+    notifyAsk: 'Включите уведомления: сайт сообщит, если водитель не может продолжать, задерживается или пропал GPS — даже когда вкладка свёрнута.',
+    notifyOn: 'Включить',
     droppedAt: (time: string, how: string) => `— высажен в ${time} (${how})`,
     dropSource: { gps: 'GPS', driver: 'водитель', admin: 'админ', unconfirmed: '' } as Record<string, string>,
     unconfirmed: '— не подтверждено GPS',
