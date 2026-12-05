@@ -7,8 +7,18 @@ import { t } from '../../strings'
 import { shiftTitle } from '../shift/helpers'
 import { access, start, type Access } from '../gps/tracker'
 import { GpsGate } from '../gps/GpsGate'
-import { call, open2gis, openSettings, takePhoto } from './device'
-import { countdown, currentShift, currentTrip, hhmm, isActive, undoable, waiting } from './logic'
+import { call, open2gis, openLink, openSettings, takePhoto } from './device'
+import {
+  countdown,
+  currentShift,
+  currentTrip,
+  hhmm,
+  isActive,
+  routeLink,
+  toDrop,
+  undoable,
+  waiting,
+} from './logic'
 import type { Kind, Trip } from './types'
 import { useDriverShift, useNow } from './useDriverShift'
 
@@ -19,11 +29,14 @@ function Person({
   checked,
   onToggle,
   step,
+  order,
 }: {
   stop: Trip['stops'][number]
   checked: boolean
   onToggle: () => void
   step: Trip['step']
+  /** Номер в порядке высадки (1, 2, 3…); null — не показывать. */
+  order: number | null
 }) {
   return (
     <View style={styles.person}>
@@ -41,10 +54,14 @@ function Person({
       )}
       <View style={styles.grow}>
         <Text style={styles.name}>
+          {order !== null ? `${order}. ` : ''}
           {stop.full_name}
           {step === 'driving' && stop.came === false ? ` — ${s.didNotCome}` : ''}
           {stop.dropped_at ? ` — ${s.droppedAt(hhmm(stop.dropped_at))}` : ''}
         </Text>
+        {order !== null && !stop.dropped_at && stop.came !== false ? (
+          <Text style={styles.small}>{s.dropEta(hhmm(stop.eta))}</Text>
+        ) : null}
         {stop.note ? <Text style={styles.small}>{stop.note}</Text> : null}
         {stop.phone ? (
           <Pressable
@@ -110,6 +127,9 @@ export function DriverScreen() {
 
   const trip = currentTrip(d.trips)
   const rest = d.trips.filter((x) => x.run_id !== trip?.run_id)
+  // Следующий рейс — после текущего: маршрут в 2GIS заканчивается на его заведении.
+  const next =
+    trip && rest.find((x) => x.step === null && new Date(x.arrive_at) > new Date(trip.arrive_at))
   const came = trip && marks.run === trip.run_id ? marks.came : []
   const last = undoable(d.queue, now)
   const unsent = d.queue.filter((p) => new Date(p.send_after).getTime() <= now).length
@@ -286,15 +306,26 @@ export function DriverScreen() {
             </>
           )}
           {trip.stopped && <ErrorText>{s.stopSent}</ErrorText>}
-          {trip.stops.map((stop) => (
+          {(trip.step === 'waiting' || trip.step === 'driving') && (
+            <Text style={styles.section}>{s.dropOrder}</Text>
+          )}
+          {trip.stops.map((stop, i) => (
             <Person
               key={stop.item_id}
+              order={trip.step === 'waiting' || trip.step === 'driving' ? i + 1 : null}
               stop={stop}
               step={trip.step}
               checked={came.includes(stop.item_id)}
               onToggle={() => toggle(trip, stop.item_id)}
             />
           ))}
+          {(trip.step === 'waiting' || trip.step === 'driving') && toDrop(trip).length > 0 && (
+            <Button
+              title={s.fullRoute}
+              variant="secondary"
+              onPress={() => void openLink(routeLink(trip, next ?? null))}
+            />
+          )}
           {action(trip)}
           {isActive(trip.step) && (
             <>

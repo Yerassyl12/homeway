@@ -1,6 +1,7 @@
 import { ApiError } from '../api/client'
 import {
-  afterAnswer, countdown, currentShift, currentTrip, gisApp, hhmm, nextBatch, undoable, waiting, withQueue,
+  afterAnswer, countdown, currentShift, currentTrip, gisApp, hhmm, nextBatch, routeLink, toDrop, undoable, waiting,
+  withQueue,
   type Answer,
 } from '../features/trips/logic'
 import { Outbox, type OutboxDeps } from '../features/trips/outbox'
@@ -354,5 +355,27 @@ describe('auto drop-off in the queue view', () => {
     const [out] = withQueue([t], [])
     expect(out.step).toBe('driving')
     expect(out.stops[0].dropped_at).toBe('2026-12-01T18:40:00Z')
+  })
+})
+
+describe('full route in 2GIS', () => {
+  const home = (id: string, lon: number, more = {}) => ({ ...stop(id), point: { lat: 43.25, lon }, ...more })
+  const base = {
+    ...trip('t1', 'waiting'),
+    pickup: { lat: 43.2, lon: 76.9 },
+    stops: [home('a', 76.91), home('b', 76.92, { came: false }), home('c', 76.93)],
+  }
+  const next = { ...trip('t2'), pickup: { lat: 43.3, lon: 76.8 } }
+  const P = 'https://2gis.kz/almaty/directions/points/'
+
+  it('at the venue: venue → homes in drop order → next venue; "did not come" skipped', () => {
+    expect(toDrop(base).map((s) => s.item_id)).toEqual(['a', 'c'])
+    expect(routeLink(base, next)).toBe(`${P}76.9%2C43.2%7C76.91%2C43.25%7C76.93%2C43.25%7C76.8%2C43.3`)
+    expect(routeLink(base, null)).toBe(`${P}76.9%2C43.2%7C76.91%2C43.25%7C76.93%2C43.25`)
+  })
+
+  it('on the way: from where the driver is, only those still in the car', () => {
+    const driving = { ...base, step: 'driving' as const, stops: [home('a', 76.91, { dropped_at: 'x' }), home('c', 76.93)] }
+    expect(routeLink(driving, null)).toBe(`${P}%7C76.93%2C43.25`)
   })
 })

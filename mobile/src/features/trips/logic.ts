@@ -127,6 +127,25 @@ export const gisApp = (p: { lat: number; lon: number }) =>
 export const gisWeb = (p: { lat: number; lon: number }) =>
   `https://2gis.kz/almaty/directions/points/%7C${p.lon}%2C${p.lat}`
 
+/** Кого ещё везти, по порядку высадки: без «не вышел» и без уже высаженных. */
+export const toDrop = (trip: Trip) => trip.stops.filter((s) => s.came !== false && !s.dropped_at)
+
+const MAX_ROUTE_POINTS = 10
+
+/**
+ * Весь маршрут одной ссылкой 2GIS: заведение → дома по порядку → следующее заведение
+ * (если есть следующий рейс). В пути (driving) — от места водителя: первая точка пустая.
+ * Формат ссылки — как у кнопки «2GIS» (точки через «|», долгота,широта).
+ */
+export function routeLink(trip: Trip, next: Trip | null): string {
+  const homes = toDrop(trip).map((s) => s.point)
+  const start = trip.step === 'driving' ? [] : [trip.pickup]
+  const end = next ? [next.pickup] : []
+  const points = [...start, ...homes, ...end].slice(0, MAX_ROUTE_POINTS)
+  const parts = points.map((p) => `${p.lon}%2C${p.lat}`)
+  return `https://2gis.kz/almaty/directions/points/${trip.step === 'driving' ? '%7C' : ''}${parts.join('%7C')}`
+}
+
 /** Показывать ли сохранённые рейсы: они должны быть от той же смены. */
 export const sameShift = (saved: Shift | null, date: string) =>
   saved && saved.shift_date === date ? saved : null

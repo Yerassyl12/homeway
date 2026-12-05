@@ -90,5 +90,8 @@ export async function open2gis(point: Point): Promise<void> {
   }
 }
 
+/** Ссылка 2GIS на сайте: Android откроет её в приложении 2GIS, если оно стоит. */
+export const openLink = (url: string) => Linking.openURL(url).catch(() => undefined)
+
 export const call = (phone: string) => Linking.openURL(`tel:${phone}`).catch(() => undefined)
 export const openSettings = () => Linking.openSettings()
